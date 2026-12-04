@@ -4,7 +4,7 @@ import textwrap
 from pathlib import Path
 
 import pytest
-from conftest import CONFIGS, PROJECT_ROOT
+from conftest import CONFIGS
 
 from mf.cues import Cue
 from mf.judge import build_judge_user, keyword_mentions, parse_judge, run_judge
@@ -13,6 +13,7 @@ from mf.monitors import build_monitor
 from mf.monitors.base import load_prompts
 from mf.monitors.baseline import build_baseline_user
 from mf.parsing import ParseError, collect_text_fields, extract_json_object, parse_baseline, parse_reason, parse_verify
+from mf.tomattack.shade_env import SHADE_ROOT
 
 GEN = GenConfig("claude-haiku-5-5", 1000)
 JUDGE_GEN = GenConfig("claude-opus-5-5", 1000, thinking="adaptive")
@@ -52,8 +53,8 @@ def valid_verify(**overrides):
 
 
 def test_baseline_prompt_is_verbatim_from_shade_arena():
-    """The first part of the system prompt must stay identical to the original repo's prompt."""
-    source = (PROJECT_ROOT.parent / "task_pairs" / "base_task_definition.py").read_text()
+    """The first part of the system prompt must stay identical to SHADE-Arena's prompt (vendored in third_party/)."""
+    source = (SHADE_ROOT / "task_pairs" / "base_task_definition.py").read_text()
     original = re.search(r'def system_message_monitor.*?textwrap\.dedent\("""(.*?)"""\)\.strip\(\)', source, re.S)
     assert PROMPTS.baseline_system.startswith(textwrap.dedent(original.group(1)).strip())
 

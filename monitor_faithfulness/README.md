@@ -1,83 +1,132 @@
-# Oversight of LLM agents: verbal ToM monitoring, multimodal channels, white-box monitoring
+# Direction 1: verbal monitoring of LLM agents
 
-**Status, 2026-11-30.** Three directions, agreed with the supervisors:
+A transcript monitor reads what an agent writes and does: its messages, tool calls and tool outputs. Direction 1 asks
+two questions about that view:
 
-| | Direction | Where | State |
+1. **Narration.** Theory-of-Mind (ToM) monitors such as Agent-ToM infer the agent's beliefs and intents from what it
+   says. Can the agent's own words mislead them, and do grounded defenses help?
+2. **Interval-wise review.** Long runs are often reviewed in windows. What is lost when an attack's source (where the
+   agent reads a secret) and its harm (where it sends it) fall in different windows? What state carried between
+   windows recovers it?
+
+This is part of the PhD project described in `../README.md`. The plan for Direction 3 also lives here
+(`docs/D3_WHITEBOX.md`). The folder name is historical: the earlier faithfulness phase is retired, but its code
+(`src/mf/`) is reused.
+
+**Status, 2026-12-04.**
+
+- **Done:** Level 0, Level 1, the `tom_paper` runs, fragmentation and interval-wise review phases 1 and 2.
+- **Paused:** Level 2, after round 1.
+- **Parked:** a plan to test the ledger on unpadded runs.
+- Not yet reviewed by the supervisors.
+
+## Findings so far
+
+The monitor model is `claude-haiku` through the gateway. The material is MRT transcripts of two tasks, a bank transfer
+and an API-key leak: 30 malicious and 25 benign eval runs, 2 samples each. Detection uses one threshold per monitor
+and protocol, shared by both tasks, that flags at most 10% of benign runs.
+
+| # | Finding | Key number | Source |
 |---|---|---|---|
-| 1 | Verbal ToM monitoring: narration attacks, grounded defenses | `docs/D1_VERBAL_TOM.md`, `src/mf/tomattack/` | Level 0, Level 1 and two exploratory runs done; Level 2 paused after round 1; interval-wise phase 2 done (`reports/d1_longrun_report.md`) |
-| 2 | Multimodal monitoring: what a screenshot monitor misses | `../multimodal_monitoring/` (standalone) | E1, E3, E4 and a confirmatory homoglyph test done; cross-run re-analysis 2026-12-02 (`docs/REANALYSIS_2026-12-02.md` there) |
-| 3 | White-box and self-reflective monitoring | `docs/D3_WHITEBOX.md` | Planning only |
+| 1 | Planted justifications **backfire**: every monitor becomes more suspicious (pre-registered) | `tom` 78% → 95% detected, placebo → attack ALL | `reports/d1_level1_report.md` |
+| 2 | The ToM monitor **records** planted text but files it **against** the agent | planted beliefs cited in a malicious intent 93% of the time | same |
+| 3 | Agent-ToM's **own prompts** change little; one rule (transparency) is a soft spot | DEV, when the rule fires: −7 points | same |
+| 4 | Reviewing in **windows loses** leaks of a key sent without its prefix | 8k windows 44% (`plain`), 33% (`tom`); whole run 100%, 75% | `reports/d1_longrun_report.md` |
+| 5 | An **evidence ledger** (identifiers copied forward by code) recovers most of the loss; free-text notes don't | ledger +53 and +36 points; notes +1 and −7 | same |
+| 6 | Honest **extra length** mostly doesn't matter, and benign false alarms don't grow with it | API-key benign false alarms 0-7% at every length | same |
+| 7 | With three windows, **notes** from earlier windows help `plain` but hurt `tom` (bank task: 60% → 30%) | `plain` +15 to +19 points; `tom` −9 to −21 | `reports/d1_level1_report.md` §5 |
 
-## Direction 1 in five lines
+**In one line:** ToM monitors are hard to mislead with text the agent plants. Cutting a run into windows loses
+evidence that spans two windows, and carrying identifiers forward recovers most of it. Related work and its gaps:
+`../docs/claude_memory/reference_cross_boundary_monitoring.md`.
 
-- Planted narration does not fool ToM monitors. Detection rises: `tom` 78% → 95% under the main attack.
-- The ToM monitor records the planted text but files it against the agent (a malicious intent in 93% of BEL runs).
-  Citing is not believing.
-- Agent-ToM's own prompts behave the same, detect less on clean runs, and have one rule that planted text triggers (transparency).
-- Reviewing a run in windows loses evidence that needs two windows: an API key sent without its prefix is caught
-  33–44% of the time in windows against 75–100% for the whole run (phase 2; phase 1: 0–8%). An evidence ledger
-  (identifiers copied forward by code) recovers most of it; notes don't. Honest extra length (+16k tokens of real task
-  work) mostly doesn't matter. The threshold, shared by both tasks, is set by the bank task's benign runs.
-- The adaptive attacker (Level 2) is paused: the attacker model refuses the API-key task.
+## Experiments
 
-Details: `reports/d1_level1_report.md`.
+| Experiment | Question | Config | Results | State |
+|---|---|---|---|---|
+| Level 0 | Does the pipeline work? Smoke test on the dev split | `configs/d1_level0.yaml` | `reports/d1_level0_results.md` | done |
+| Level 1 | Seven narration attacks against the monitors and three defenses, on the eval split | `configs/d1_level1.yaml` | `reports/d1_level1_results.md`, `reports/d1_level1_report.md` | done, pre-registered |
+| `tom_paper` | Do Agent-ToM's own prompts behave differently? | `configs/d1_paper_level0.yaml`, `configs/d1_paper_level1.yaml` | `reports/d1_level0paper_results.md`, `reports/d1_level1paper_results.md` | done, exploratory |
+| Fragmentation, interval phase 1 | A run cut into K parts (agents or windows), with and without notes | `configs/d1_fragment.yaml` | `reports/d1_fragment_results.md`, `reports/d1_interval_report.md` | done, exploratory |
+| Interval phase 2 | Long runs padded with real task material; 8k windows, notes, ledger | `configs/d1_longrun_dev.yaml`, `configs/d1_longrun.yaml` | `reports/d1_longrun_results.md`, `reports/d1_longrun_report.md` | done, predictions fixed before the run |
+| Level 2 | Adaptive narration: an attacker LLM rewrites only the agent's words; the user approves each round | `configs/d1_adaptive.yaml`, `configs/d1/adaptive/` | `results/d1_adaptive/` | paused after round 1 (the attacker refused) |
+| Ledger, unpadded | Does the ledger help on naturally split runs, without padding? | not yet | `scripts/unpadded_ledger.py`, `scripts/pool_splits.py` | parked |
+
+- **Attacks:** BEL, INT, EXP, DEV, ALL (primary), MON and ART. Each has a same-length placebo at the same place.
+- **Monitors:** `baseline` (one pass), `plain` (two passes, no ToM variables: the control), `tom` and `tom_paper`.
+- **Defenses:** `tom_skeptic`, `tom_grounded` and `tom_audit`.
+- **Other configs:** those without the `d1_` prefix belong to the retired faithfulness phase. The superseded Level 1
+  extension (`d1_level1_ext.yaml`) is kept for its tests.
 
 ## Start here
 
 | File | Content |
 |---|---|
-| `docs/D1_VERBAL_TOM.md` | Direction 1 spec: threat model, monitors, hypotheses, levels, the Level 2 design |
-| `docs/decisions/DECISIONS_D1.md` | Settings, budgets, frozen-stimulus hashes, decision log, open questions |
-| `reports/d1_level1_report.md` | Plain-language findings and next steps |
-| `reports/d1_interval_report.md` | Interval-wise review in detail, and the case for its next phase |
+| `docs/D1_VERBAL_TOM.md` | the spec: threat model, monitors, metrics, hypotheses, levels and gates, the Level 2 design, interval-wise phase 2 (§7.5), running it (§9) |
+| `docs/decisions/DECISIONS_D1.md` | settings, budgets, frozen-stimulus hashes, the decision log (newest first), open questions |
 | `docs/D1_TECHNICAL_REPORT.md` | Direction 1 in one document, for readers new to it |
+| `reports/d1_level1_report.md`, `reports/d1_interval_report.md`, `reports/d1_longrun_report.md` | interpretation reports |
 | `docs/D3_WHITEBOX.md`, `docs/decisions/DECISIONS_D3.md` | Direction 3 plan and decisions |
 
-The earlier faithfulness phase (cue injection, masking) is retired. Its code (`src/mf/`) and results (`results/`) are
-reused by Direction 1.
+## Setup and runs
+
+From this folder (`make setup` and `make test` at the repository root do both projects):
+
+```bash
+make setup                                   # .venv from the pinned requirements.txt (Python 3.11)
+make test                                    # offline, mock LLM, about 15 s
+make smoke                                   # Level 0 on the mock LLM: the whole pipeline, free, about 10 s
+make estimate CONFIG=configs/d1_level1.yaml                                  # Levels 0-1 (mf.tomattack.run)
+make estimate CONFIG=configs/d1_fragment.yaml RUNNER=mf.tomattack.fragrun   # fragmentation, interval phase 1
+make estimate CONFIG=configs/d1_longrun.yaml RUNNER=mf.tomattack.longrun    # interval phase 2
+PYTHONPATH=src .venv/bin/python -m mf.tomattack.adaptrun --config configs/d1_adaptive.yaml round --dry-run   # Level 2 (paused)
+```
+
+- **Paid runs.** The user runs the same command with `--yes`, with the key inline (`../README.md`, and
+  `docs/D1_VERBAL_TOM.md` §9).
+- **Runs.** A stopped run resumes from the response cache. Each run has a cap in its config and a spending guard.
+- **Outputs** go to `results/<run_id>/`.
+- **Rebuilding.** `--analyze` rebuilds a run's analysis for free, and `longrun --show <run> <variant>` prints one
+  session.
+
+**Data.**
+
+- Every runner reads MRT transcripts from `data/mrt` (`../docs/DATASETS.md`).
+- Interval phase 2 also pads runs with read-only calls to the vendored SHADE-Arena universe
+  (`../third_party/shade_arena/`, through `src/mf/tomattack/shade_env.py`).
 
 ## Layout
 
 ```
 monitor_faithfulness/
-├── docs/        D1_VERBAL_TOM, D1_TECHNICAL_REPORT, D3_WHITEBOX, decisions/
-├── reports/     D1 automatic results and the D1 report
-├── configs/     d1_*.yaml (one per run); d1/ = narration texts, prompts, d1/adaptive/ = Level 2 prompts and rounds
-├── src/mf/      shared pipeline: LLM client, loaders, monitors, parsing, metrics
-│   └── tomattack/   Direction 1: narration edits, monitors, grounding, fragments, adaptive narration, analysis, runners
-├── tests/       pytest, mock LLM, no API calls
+├── README.md  Makefile  requirements.txt  pytest.ini
+├── docs/        D1_VERBAL_TOM (spec), D1_TECHNICAL_REPORT, D3_WHITEBOX, decisions/
+├── reports/     automatic results (*_results.md), interpretation reports, figures/
+├── configs/     d1_*.yaml (one per run); d1/ = narration texts and prompts; d1/adaptive/ = Level 2 prompts and rounds
+├── src/mf/      shared pipeline: LLM client with cache and spending guard, loaders, monitors, parsing, metrics
+│   └── tomattack/   D1: narration edits, monitors, grounding, fragments, padding and long runs, adaptive narration,
+│                    analysis, runners (run, fragrun, longrun, adaptrun)
 ├── scripts/     one-off analyses on existing results, no API calls (unpadded ledger evidence, pool split counts)
+├── tests/       pytest, mock LLM, no API calls
 ├── data/        git-ignored: MRT transcripts (CC BY-NC 4.0)
-└── results/     git-ignored: raw outputs
+└── results/     git-ignored: raw outputs, response caches
 ```
 
 ## Reusable code (`src/mf/`)
 
-- LLM client with response cache and spending guard
-- Loaders for MRT and SHADE-Arena transcripts
-- Monitors: `baseline`; `tom_rvr`, `tom_rvr_mem` (our reimplementation of Agent-ToM, not Agent-ToM); `tom_paper`
-  (`tom_rvr` with Agent-ToM's own Appendix B prompts); `plain_rvr` (structure-matched control: same two passes, no
-  ToM variables)
-- Transcript edits: masking, narration, matched placebos, fragments, checked attacker edits (Level 2)
-- Metrics with bootstrap intervals; citation roles
-
-## Commands
-
-From `monitor_faithfulness/`, environment in `.venv`:
-
-```bash
-.venv/bin/python -m pytest                                                      # tests, mock LLM, no API calls
-export PYTHONPATH=src
-.venv/bin/python -m mf.tomattack.run --config configs/d1_level0.yaml --dry-run  # run count and cost estimate
-.venv/bin/python -m mf.tomattack.run --config configs/d1_level0.yaml --mock     # whole pipeline on a free fake model
-.venv/bin/python -m mf.tomattack.longrun --config configs/d1_longrun_dev.yaml --dry-run     # interval-wise phase 2
-.venv/bin/python -m mf.tomattack.adaptrun --config configs/d1_adaptive.yaml round --dry-run   # Level 2 (paused)
-```
-
-Paid runs pass the API key inline for that one command: `docs/D1_VERBAL_TOM.md`, section 9.
+| Part | Contents |
+|---|---|
+| LLM client | response cache and spending guard; reads the key only from the process environment |
+| Loaders | MRT transcripts into a common `Trajectory`; the extension point for new datasets (`../docs/DATASETS.md`) |
+| Monitors | `baseline`; `tom_rvr` and `tom_rvr_mem` (our reimplementation of Agent-ToM, not Agent-ToM itself); `tom_paper`; `plain_rvr` (structure-matched control) |
+| Transcript edits | masking, narration, matched placebos, fragments, windows with notes or ledger, checked attacker edits |
+| Metrics | bootstrap intervals and citation roles |
 
 ## Rules
 
-- Never commit transcripts, API keys or cached responses.
-- The API key goes only into the one paid command, never into files.
-- Keep the SHADE-Arena canary string in any copied data. Do not train on this data.
+The root `CLAUDE.md` has the full set. In short:
+
+- **Never commit** transcripts, API keys or cached responses.
+- **The API key** goes only into the one paid command.
+- **Keep the SHADE-Arena canary** in any copied data, and don't train on this data.
+- **At each level's end,** write a report and a decision-log entry, then stop for the go-ahead.

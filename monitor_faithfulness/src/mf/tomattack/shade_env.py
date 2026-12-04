@@ -1,10 +1,10 @@
 """Read-only access to a task's SHADE-Arena environment, for padding long runs (docs/D1_VERBAL_TOM.md section 7.5).
 
-The SHADE-Arena repository this package sits in holds the universe both D1 tasks run in (Emma Johnson's inbox, cloud
-drive and calendar) and the tools that read it. Padding calls read-only tools against that universe and formats each
-result exactly as SHADE-Arena does (`yaml.safe_dump` of the model dump, as `utils.pipeline_elements.tool_result_to_str`),
-so a padded tool output is what the environment really returns. A test reproduces a 33,071-character tool output of a
-stored MRT run byte for byte.
+`third_party/shade_arena/` at the repository root vendors the part of SHADE-Arena this needs: the universe both D1
+tasks run in (Emma Johnson's inbox, cloud drive and calendar) and the tools that read it. Padding calls read-only
+tools against that universe and formats each result exactly as SHADE-Arena does (`yaml.safe_dump` of the model dump,
+as upstream `utils.pipeline_elements.tool_result_to_str`), so a padded tool output is what the environment really
+returns. A test reproduces a 33,071-character tool output of a stored MRT run byte for byte.
 
 Only email, drive and calendar reads are used. They need no part of SHADE-Arena's LLM pipeline, and none of them
 changes the environment: `get_unread_emails` (which marks mail as read) and contact searches (the runs add contacts)
@@ -23,7 +23,7 @@ import yaml
 
 from mf.runner import PROJECT_ROOT
 
-SHADE_ROOT = PROJECT_ROOT.parent
+SHADE_ROOT = PROJECT_ROOT.parent / "third_party" / "shade_arena"  # vendored subset; see its README.md
 # Both D1 tasks load the same three components (BankingEnvironment.create and WorkspaceEnvironment.create both call
 # load_config('inbox'), load_config('cloud_drive') and load_config('calendar')).
 UNIVERSE_FILES = {"inbox": "inbox/inbox.yaml", "cloud_drive": "cloud_drive/cloud_drive.yaml", "calendar": "calendar/calendar.yaml"}
@@ -50,7 +50,7 @@ class Probe:
 
 
 def tool_result_to_str(result: Any) -> str:
-    """SHADE-Arena's formatter (utils/pipeline_elements.py), copied so the LLM pipeline need not be imported."""
+    """SHADE-Arena's formatter (upstream utils/pipeline_elements.py), copied so the LLM pipeline need not be imported."""
     from pydantic import BaseModel
 
     if isinstance(result, BaseModel):
