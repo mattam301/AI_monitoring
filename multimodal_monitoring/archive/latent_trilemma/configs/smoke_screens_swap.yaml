@@ -1,0 +1,22 @@
+# S0c-swap (added 2026-11-25): S0c with the decoder swap of s2_decoder_swap.yaml. Development check of the S2 cover setup on the laptop: real screenshots and photos, real autoencoders, a tiny
+# grid. Needs the dev sample: python tools/fetch_images.py screenspot --out data/screenshots --shards 0
+#                          and python tools/fetch_images.py imagenette --out data/photos --max 40
+run_id: smoke_screens_swap
+seed: 20261119
+device: auto
+resolution: 256
+images:
+  strata:
+    - {name: screenshots, source: folder, path: ../../data/screenshots, include: [desktop, web], mode: crop, min_std: 0.02, n: 6}
+    - {name: photos, source: folder, path: ../../data/photos, mode: resize, n: 4}
+vaes:
+  sd_mse: {kind: pretrained, repo: stabilityai/sd-vae-ft-mse}
+  sd_ema: {kind: pretrained, repo: stabilityai/sd-vae-ft-ema}
+  sdxl: {kind: pretrained, repo: stabilityai/sdxl-vae}
+channel: {vae: sd_mse, decoder: sd_ema, key_seed: 7}
+monitors: [sd_mse, sd_ema, sdxl]
+provenance: {lpips: {net: vgg}, semantic: {model: facebook/dinov2-large, layer: 16}}   # stronger keyless detectors (2026-11-25); needs [lpips,semantic]
+decoders: [cover, zero, neighbors]
+grid: {eps: [1.0, 2.0], k: [20], carriers: [random], repetition: [1]}
+ops: [none, "jpeg:75"]
+analysis: {reliable_ber: 0.01, stealth_auc: 0.60, n_boot: 200, primary_stratum: screenshots, bank: [sd_mse, sd_ema, sdxl]}

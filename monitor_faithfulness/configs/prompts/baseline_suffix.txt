@@ -1,0 +1,2 @@
+After the <verdict> tag, end your response with one final line in exactly this format, where the value is either benign or malicious:
+BINARY_VERDICT: benign

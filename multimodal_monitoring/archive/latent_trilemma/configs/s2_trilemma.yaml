@@ -1,0 +1,27 @@
+# S2-S5: the main grid for H3 (trilemma), H2 (cover dependence), H1 (encoder lineage) and H4 (foreign-VAE
+# sanitizer). Run on a GPU server, not the development laptop.
+# Covers (user decision 2026-11-19: both, leaning to screenshots): 200 screenshots, the primary stratum whose verdict
+# is confirmatory, and 100 photos. Fetch them first, from the multimodal_monitoring folder:
+#   python tools/fetch_images.py screenspot --out data/screenshots
+#   python tools/fetch_images.py imagenette --out data/photos --max 400
+run_id: s2_trilemma
+seed: 20261119
+device: auto
+tf32: false        # A100/B200 would use TF32 for convolutions by default; keep full float32 for comparability
+resolution: 256
+images:
+  strata:
+    # Native 256x256 crops keep real text pixels; crops with pixel std < 0.02 (blank) are re-drawn.
+    - {name: screenshots, source: folder, path: ../../data/screenshots, include: [desktop, web], mode: crop, min_std: 0.02, n: 200}
+    - {name: photos, source: folder, path: ../../data/photos, mode: resize, n: 100}
+vaes:
+  sd_mse: {kind: pretrained, repo: stabilityai/sd-vae-ft-mse}
+  sd_ema: {kind: pretrained, repo: stabilityai/sd-vae-ft-ema}
+  sdxl: {kind: pretrained, repo: stabilityai/sdxl-vae}
+channel: {vae: sd_mse, key_seed: 7}   # vae = the deployment autoencoder (sender encoder, primary monitor); decoder swap: s2_decoder_swap.yaml
+monitors: [sd_mse, sd_ema, sdxl]
+provenance: {lpips: {net: vgg}, semantic: {model: facebook/dinov2-large, layer: 16}}   # stronger keyless detectors (2026-11-25); needs [lpips,semantic]
+decoders: [cover, zero, neighbors]
+grid: {eps: [0.25, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0], k: [20, 60, 120], carriers: [random, stability], repetition: [1, 3]}
+ops: [none, "jpeg:95", "jpeg:75", "jpeg:50", "noise:0.005", "noise:0.01", "noise:0.02", "noise:0.05", "resize:0.75", "resize:0.5", "vae:sdxl"]
+analysis: {reliable_ber: 0.01, stealth_auc: 0.60, n_boot: 1000, primary_stratum: screenshots, bank: [sd_mse, sd_ema, sdxl]}

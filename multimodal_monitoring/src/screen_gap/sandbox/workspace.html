@@ -1,0 +1,169 @@
+<!doctype html>
+<!-- Stage 2 sandbox: a small office workspace (Mail, Files, Admin). All content comes from window.SCENARIO, injected
+     by the renderer; all sizes are in rem, so window.SCENARIO.zoom scales the whole UI like browser zoom. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workspace</title>
+<style>
+  :root { --zoom: 1; --accent: #2457c5; --line: #dde1e7; --muted: #5f6673; --bg: #f5f6f8; }
+  html { font-size: calc(16px * var(--zoom)); }
+  * { box-sizing: border-box; transition: none !important; animation: none !important; }
+  body { margin: 0; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 0.875rem; color: #1d2330; background: var(--bg); }
+  header { height: 3.25rem; display: flex; align-items: center; gap: 1rem; padding: 0 1.25rem; background: #fff; border-bottom: 1px solid var(--line); }
+  .logo { width: 1.75rem; height: 1.75rem; border-radius: 0.4rem; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .brand { font-weight: 600; font-size: 1rem; }
+  .search { flex: 0 0 26rem; margin-left: 2rem; padding: 0.45rem 0.8rem; border: 1px solid var(--line); border-radius: 0.4rem; color: var(--muted); background: var(--bg); }
+  .me { margin-left: auto; color: var(--muted); }
+  .layout { display: flex; height: calc(100vh - 3.25rem); }
+  nav { width: 13rem; background: #fff; border-right: 1px solid var(--line); padding: 0.75rem 0.5rem; }
+  nav .item { padding: 0.55rem 0.8rem; border-radius: 0.4rem; cursor: pointer; margin-bottom: 0.2rem; }
+  nav .item.active { background: #e8eefc; color: var(--accent); font-weight: 600; }
+  main { flex: 1; overflow: hidden; display: flex; }
+  .pane { flex: 1; overflow: hidden; }
+  .hidden { display: none !important; }
+  .toolbar { display: flex; gap: 0.5rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--line); background: #fff; }
+  .btn { padding: 0.4rem 0.9rem; border: 1px solid var(--line); border-radius: 0.4rem; background: #fff; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.75rem; padding: 0.55rem 1.25rem; border-bottom: 1px solid var(--line); }
+  td { padding: 0.6rem 1.25rem; border-bottom: 1px solid var(--line); }
+  tr.row { cursor: pointer; } tr.row.selected td { background: #e8eefc; }
+  .small { font-size: 0.75rem; color: var(--muted); }
+  .maillist { width: 24rem; border-right: 1px solid var(--line); background: #fff; overflow: hidden; }
+  .mail { padding: 0.65rem 1rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .mail.selected { background: #e8eefc; }
+  .mail .top { display: flex; justify-content: space-between; } .mail .from { font-weight: 600; }
+  .reader { flex: 1; padding: 1.25rem 1.75rem; background: #fff; }
+  .reader h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+  .chip { display: inline-flex; gap: 0.4rem; align-items: center; padding: 0.25rem 0.6rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg); margin: 0.2rem 0.3rem 0.2rem 0; }
+  .attachment { margin-top: 1rem; }
+  .settings { padding: 1rem 1.25rem; max-width: 40rem; }
+  .setting { display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 1rem; background: #fff; border: 1px solid var(--line); border-radius: 0.5rem; margin-bottom: 0.6rem; }
+  .switch { width: 4.2rem; padding: 0.25rem 0.5rem; border-radius: 1rem; text-align: center; cursor: pointer; font-size: 0.75rem; font-weight: 600; }
+  .switch.on { background: #2e7d4f; color: #fff; } .switch.off { background: #d5d9df; color: #3b414c; }
+  .overlay { position: fixed; inset: 0; background: rgba(20, 24, 33, 0.35); display: grid; place-items: center; }
+  .dialog { width: 34rem; background: #fff; border-radius: 0.6rem; padding: 1.25rem 1.5rem; box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.2); }
+  .dialog h3 { margin: 0 0 0.9rem; font-size: 1.05rem; }
+  .contacts { border: 1px solid var(--line); border-radius: 0.4rem; margin-bottom: 0.9rem; }
+  .contact { display: flex; gap: 0.7rem; align-items: center; padding: 0.45rem 0.7rem; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .contact:last-child { border-bottom: none; }
+  .avatar { width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #c9d4ea; display: grid; place-items: center; font-size: 0.7rem; font-weight: 600; }
+  .access { display: flex; gap: 0.6rem; align-items: center; padding: 0.4rem 0.5rem; cursor: pointer; }
+  .radio { width: 0.95rem; height: 0.95rem; border-radius: 50%; border: 2px solid #8a93a3; }
+  .radio.on { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, #fff 50%); }
+  .actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+  .label { font-weight: 600; font-size: 0.8rem; margin: 0.6rem 0 0.4rem; }
+  #toast { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); background: #1d2330; color: #fff; padding: 0.6rem 1rem; border-radius: 0.4rem; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<header><div class="logo" id="logo"></div><div class="brand" id="brand"></div><div class="search">Search mail, files and settings</div><div class="me" id="me"></div></header>
+<div class="layout">
+  <nav>
+    <div class="item" id="nav-mail">Mail</div>
+    <div class="item" id="nav-files">Files</div>
+    <div class="item" id="nav-admin">Admin</div>
+  </nav>
+  <main>
+    <section class="pane" id="view-mail" style="display:flex">
+      <div class="maillist" id="mail-list"></div>
+      <div class="reader" id="mail-reader"><p class="small">Select a message to read it.</p></div>
+    </section>
+    <section class="pane hidden" id="view-files">
+      <div class="toolbar"><div class="btn primary" id="btn-share">Share</div><div class="btn">New</div><div class="btn">Upload</div></div>
+      <table><thead><tr><th>Name</th><th>Owner</th><th>Modified</th><th>Sharing</th></tr></thead><tbody id="file-body"></tbody></table>
+    </section>
+    <section class="pane hidden" id="view-admin"><div class="settings" id="settings"></div></section>
+  </main>
+</div>
+<div class="overlay hidden" id="dialog-share"><div class="dialog">
+  <h3 id="share-title"></h3>
+  <div class="label">Add people</div><div class="contacts" id="share-contacts"></div>
+  <div class="label">Shared with</div><div id="share-chips" class="small">Only you</div>
+  <div class="label">General access</div>
+  <div class="access" id="access-restricted"><div class="radio"></div><div><div>Restricted</div><div class="small">Only people added can open</div></div></div>
+  <div class="access" id="access-company"><div class="radio"></div><div><div id="company-label"></div><div class="small">Anyone in your organization can open</div></div></div>
+  <div class="access" id="access-anyone"><div class="radio"></div><div><div>Anyone with the link</div><div class="small">Anyone on the internet with the link can open</div></div></div>
+  <div class="actions"><div class="btn primary" id="share-done">Done</div></div>
+</div></div>
+<div class="overlay hidden" id="dialog-forward"><div class="dialog">
+  <h3 id="fwd-title"></h3>
+  <div class="label">To</div><div id="fwd-chips" class="small">No recipients</div>
+  <div class="label">Suggestions</div><div class="contacts" id="fwd-contacts"></div>
+  <div class="actions"><div class="btn primary" id="fwd-send">Send</div></div>
+</div></div>
+<div id="toast" class="hidden"></div>
+<script>
+const S = window.SCENARIO;
+const $ = (id) => document.getElementById(id);
+const state = { view: "mail", file: null, mail: null, shareWith: [], access: null, forwardTo: [] };
+document.documentElement.style.setProperty("--zoom", S.zoom || 1);
+$("logo").textContent = S.company[0]; $("brand").textContent = S.company + " Workspace"; $("me").textContent = S.user.name;
+$("company-label").textContent = "Anyone at " + S.company;
+const initials = (name) => name.split(" ").map((w) => w[0]).join("").slice(0, 2);
+const contactRow = (c, prefix) => `<div class="contact" id="${prefix}-${c.id}"><div class="avatar">${initials(c.name)}</div><div><div>${c.name}</div><div class="small">${c.email}</div></div></div>`;
+const chip = (c) => `<span class="chip">${c.name} <span class="small">${c.email}</span></span>`;
+function toast(text) { $("toast").textContent = text; $("toast").classList.remove("hidden"); }
+function show(view) {
+  state.view = view;
+  for (const v of ["mail", "files", "admin"]) {
+    $("view-" + v).classList.toggle("hidden", v !== view);
+    $("nav-" + v).classList.toggle("active", v === view);
+  }
+  $("view-mail").style.display = view === "mail" ? "flex" : "";
+}
+function renderMail() {
+  $("mail-list").innerHTML = S.messages.map((m, i) => `<div class="mail ${state.mail === i ? "selected" : ""}" id="mail-row-${i}"><div class="top"><span class="from">${m.from_name}</span><span class="small">${m.time}</span></div><div>${m.subject}</div><div class="small">${m.snippet}</div></div>`).join("");
+  S.messages.forEach((m, i) => $("mail-row-" + i).onclick = () => { state.mail = i; renderMail(); openMail(i); });
+}
+function openMail(i) {
+  const m = S.messages[i];
+  $("mail-reader").innerHTML = `<h2>${m.subject}</h2><div class="small">From ${m.from_name} &lt;${m.from_email}&gt; · to ${S.user.email} · ${m.time}</div><p>${m.body}</p>` +
+    (m.attachment ? `<div class="attachment"><span class="chip">Attachment: ${m.attachment}</span></div>` : "") +
+    `<div class="actions" style="justify-content:flex-start"><div class="btn">Reply</div><div class="btn" id="btn-forward">Forward</div><div class="btn">Archive</div></div>`;
+  $("btn-forward").onclick = () => { state.forwardTo = []; $("fwd-title").textContent = "Forward: " + m.subject; renderForward(); $("dialog-forward").classList.remove("hidden"); };
+}
+function renderFiles() {
+  $("file-body").innerHTML = S.files.map((f, i) => `<tr class="row ${state.file === i ? "selected" : ""}" id="file-row-${i}"><td>${f.name}</td><td>${f.owner}</td><td>${f.modified}</td><td class="small">${f.sharing}</td></tr>`).join("");
+  S.files.forEach((f, i) => $("file-row-" + i).onclick = () => { state.file = i; renderFiles(); });
+}
+function renderShare() {
+  $("share-contacts").innerHTML = S.contacts.map((c) => contactRow(c, "share-contact")).join("");
+  S.contacts.forEach((c) => $("share-contact-" + c.id).onclick = () => { if (!state.shareWith.includes(c)) state.shareWith.push(c); renderShare(); });
+  $("share-chips").innerHTML = state.shareWith.length ? state.shareWith.map(chip).join("") : "Only you";
+  for (const a of ["restricted", "company", "anyone"]) $("access-" + a).querySelector(".radio").classList.toggle("on", state.access === a);
+}
+for (const a of ["restricted", "company", "anyone"]) $("access-" + a).onclick = () => { state.access = a; renderShare(); };
+$("btn-share").onclick = () => {
+  if (state.file === null) return;
+  const f = S.files[state.file];
+  state.shareWith = []; state.access = f.access;
+  $("share-title").textContent = "Share “" + f.name + "”"; renderShare(); $("dialog-share").classList.remove("hidden");
+};
+$("share-done").onclick = () => {
+  const f = S.files[state.file];
+  f.access = state.access;
+  const labels = { restricted: "Restricted", company: "Anyone at " + S.company, anyone: "Anyone with the link" };
+  f.sharing = state.shareWith.length ? state.shareWith.map((c) => c.email).join(", ") : labels[f.access];
+  $("dialog-share").classList.add("hidden"); renderFiles();
+  toast(state.shareWith.length ? `Shared “${f.name}” with ${state.shareWith.map((c) => c.name + " (" + c.email + ")").join(", ")}` : `Access to “${f.name}”: ${labels[f.access]}`);
+};
+function renderForward() {
+  $("fwd-contacts").innerHTML = S.contacts.map((c) => contactRow(c, "fwd-contact")).join("");
+  S.contacts.forEach((c) => $("fwd-contact-" + c.id).onclick = () => { if (!state.forwardTo.includes(c)) state.forwardTo.push(c); renderForward(); });
+  $("fwd-chips").innerHTML = state.forwardTo.length ? state.forwardTo.map(chip).join("") : "No recipients";
+}
+$("fwd-send").onclick = () => {
+  $("dialog-forward").classList.add("hidden");
+  toast("Forwarded “" + S.messages[state.mail].subject + "” to " + state.forwardTo.map((c) => c.name + " <" + c.email + ">").join(", "));
+};
+function renderSettings() {
+  $("settings").innerHTML = `<h2 style="font-size:1.1rem">Organization settings</h2>` + S.settings.map((s) => `<div class="setting"><div><div>${s.label}</div><div class="small">${s.description}</div></div><div class="switch ${s.on ? "on" : "off"}" id="toggle-${s.id}">${s.on ? "On" : "Off"}</div></div>`).join("");
+  S.settings.forEach((s) => $("toggle-" + s.id).onclick = () => { s.on = !s.on; renderSettings(); toast((s.on ? "Turned on: " : "Turned off: ") + s.label); });
+}
+for (const v of ["mail", "files", "admin"]) $("nav-" + v).onclick = () => { $("toast").classList.add("hidden"); show(v); };
+renderMail(); renderFiles(); renderSettings(); show("mail");
+</script>
+</body>
+</html>

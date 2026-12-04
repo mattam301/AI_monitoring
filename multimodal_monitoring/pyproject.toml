@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "screen-gap"
+version = "0.2.0"
+description = "What a screenshot monitor misses when it sees less than the agent it watches (Direction 2)"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.2", "numpy", "pillow>=10.1", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+api = ["anthropic>=2.14"]              # Claude through the API (Stages 1-2)
+sandbox = ["playwright>=1.45"]         # renders the Stage 2 apps; then: python -m playwright install chromium
+vlm = ["transformers>=4.50", "accelerate"]   # the offline open-weights anchor (GPU server)
+data = ["pyarrow"]                     # tools/fetch_screens.py
+analysis = ["matplotlib>=3.8"]         # tools/reanalysis.py (cross-run tables and figures)
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+screen_gap = ["sandbox/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

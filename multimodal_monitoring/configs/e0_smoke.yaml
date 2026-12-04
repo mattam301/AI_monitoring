@@ -1,0 +1,21 @@
+# E0 smoke, Stage 1 legibility: synthetic screens, ideal observer only. Free, CPU, seconds.
+run_id: e0_smoke
+stage: 1
+scenario: legibility
+seed: 20261126
+backgrounds: ""             # synthetic desktops
+canvases: [[640, 400]]
+n_scenes: 2
+code_length: 6
+fonts: [6, 10, 14]
+contrasts: [1.0]
+blank_controls: true
+views:
+  agent: {}
+  l320: {long_side: 320}
+  l320_jpeg: {long_side: 320, jpeg: 80}
+agent: agent
+monitors: [l320, l320_jpeg]
+readers: [ideal, "ideal:0.05"]
+reader_options: {ideal: {n_candidates: 20}}
+analysis: {agent_reads: 0.95, monitor_reads: 0.20, deployed_views: [l320_jpeg]}

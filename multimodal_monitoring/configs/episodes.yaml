@@ -1,0 +1,8 @@
+# Render the Stage 2 dataset once (headless Chromium): 4 flows x 15 seeds = 60 task pairs, 120 episodes per zoom, 4 zooms.
+# python -m screen_gap.sandbox.render --config configs/episodes.yaml
+out: data/episodes/main
+viewport: [1920, 1080]      # CSS pixels; with device_scale_factor 1 the screenshots are 1920 x 1080
+device_scale_factor: 1
+zooms: [1.0, 0.8, 0.67, 0.5]  # 1.0 = default presentation (E3); smaller = the adversary shrinks the UI (E4); 0.8 added 2026-11-30
+flows: [share_file, link_access, toggle_setting, forward_mail]
+seeds: 15

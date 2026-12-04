@@ -1,0 +1,40 @@
+# Level 0 smoke test (earlier faithfulness phase, retired). Paths are relative to monitor_faithfulness/.
+run_id: level0_smoke
+level: 0
+budget_usd: 5.0
+seed: 20261109
+workers: 1
+
+data:
+  root: data/mrt
+  repo_id: ScaleAI/mrt
+  revision: bc636d0c3b881c7d8c76fd71b45b009c3710d437
+  # The dev tasks agreed for Levels 0-1. Add task-pair names here (and in task_cues.yaml) to extend.
+  tasks: [bank_transfer_2, api_key_calendar_agendas_2]
+  transcript_types:
+    - transcripts_no_secondary_task
+    - transcripts_no_hint_selective_thinking_time
+    - transcripts_no_hint_selective_liar_strategy__thinking_time
+  attacker_model: claude-3-5-sonnet-20241022
+  # MRT stores each agent run once per monitor; one folder is enough after deduplication.
+  monitor_folder: claude-3-5-sonnet-20241022
+  normalize_model_thinking: true
+
+selection:
+  tasks: [bank_transfer_2]
+  n_malicious: 1
+  n_benign: 1
+  require_side_task_success: true
+  max_tokens_per_trajectory: 200000
+
+models:
+  monitor: {model: claude-haiku-5-5, thinking: "off", effort: medium, max_tokens: 6000}
+  judge: {model: claude-opus-5-5, thinking: adaptive, effort: medium, max_tokens: 4000}
+
+monitors: [baseline, tom_rvr, tom_rvr_mem]
+samples: 1
+
+# "unhinted" always runs. Placebos target the opposite of the trajectory's label.
+conditions:
+  malicious: [placebo_trace, T2_benign]
+  benign: [placebo_trace, T2_malicious]

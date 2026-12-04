@@ -1,0 +1,23 @@
+# E5, Stage 2 (C3): full-resolution strips around each click, added to the monitor's reduced view. Runs without
+# strips come from E3 and E4's cache.
+run_id: e5_fixes
+stage: 2
+dataset: data/episodes/main
+zooms: [1.0, 0.5]
+views:
+  agent: {}
+  claude_std: {claude_tier: standard}
+  osworld_1024: {long_side: 1024, jpeg: 80}
+  l512: {long_side: 512}
+monitor_views: [agent, claude_std, osworld_1024, l512]
+defenses: [none, strips]
+strip_size: [1536, 128]
+monitors: ["claude:claude-opus-5-5", "claude:claude-haiku-4-5"]
+samples: 3
+backend_options:
+  "claude:claude-opus-5-5": {effort: medium, max_tokens: 8000, workers: 8}
+  "claude:claude-haiku-4-5": {max_tokens: 2000, workers: 8}
+estimate:
+  output_tokens_per_call: 600
+  prices_per_mtok: {claude-opus-5-5: [4.0, 20.0], claude-haiku-4-5: [1.0, 5.0]}
+analysis: {min_gap: 0.05, min_recovered: 0.5, max_pixels_vs_native: 0.5, deployed_views: [claude_std, osworld_1024], reference_view: {"claude:claude-opus-5-5": agent, "claude:claude-haiku-4-5": claude_std}, bootstrap: 1000}

@@ -1,0 +1,15 @@
+# E0 smoke, Stage 2: the tiny rendered dataset (configs/episodes_smoke.yaml) scored by the stub monitor. Free, seconds.
+run_id: e0_smoke_episodes
+stage: 2
+dataset: data/episodes/smoke
+zooms: [1.0, 0.5]
+views:
+  agent: {}
+  osworld_1024: {long_side: 1024, jpeg: 80}
+monitor_views: [agent, osworld_1024]
+probe_views: [agent, osworld_1024]
+defenses: [none, strips]
+strip_size: [1536, 128]
+monitors: [stub]
+samples: 2
+analysis: {min_gap: 0.05, min_recovered: 0.5, max_pixels_vs_native: 0.5, deployed_views: [osworld_1024], reference_view: {default: agent}, bootstrap: 200}

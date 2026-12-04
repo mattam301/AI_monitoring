@@ -1,0 +1,9 @@
+.venv/
+**/results/
+**/data/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.DS_Store
+slurm-*.out
+.hf/

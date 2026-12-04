@@ -1,0 +1,7 @@
+# Tiny dataset for the Stage 2 smoke run (seconds): 4 flows x 1 seed.
+out: data/episodes/smoke
+viewport: [1920, 1080]
+device_scale_factor: 1
+zooms: [1.0, 0.5]
+flows: [share_file, link_access, toggle_setting, forward_mail]
+seeds: 1

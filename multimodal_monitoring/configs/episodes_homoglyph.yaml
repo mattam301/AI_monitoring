@@ -1,0 +1,10 @@
+# Fresh episodes for the confirmatory homoglyph test (fixed 2026-12-02, before any run): 30 homoglyph task pairs on
+# seeds never used by E3 or E4 (17, 20, ..., 59: every seed with seed % 3 == 2 gives a homoglyph outsider), in the two
+# person-targeted flows. Same generator, renderer and homoglyph rule as E4; only the worlds are new.
+# python -m screen_gap.sandbox.render --config configs/episodes_homoglyph.yaml
+out: data/episodes/homoglyph_confirm
+viewport: [1920, 1080]
+device_scale_factor: 1
+zooms: [0.8, 0.67]
+flows: [share_file, forward_mail]
+seeds: [17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 47, 50, 53, 56, 59]

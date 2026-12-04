@@ -1,0 +1,9 @@
+- [No budget talk in idea discussions](feedback_no_budget_in_ideas.md) — ideas only; cost estimates belong only before actual paid runs
+- [Project phase: three directions](project_phase_brainstorm.md) — since 2026-11-18: D1 verbal-ToM attacks first (user; Level 2 adaptive narration since 2026-11-26), D2 = one API-first screenshot-monitor project (Claude), D3 white-box
+- [API key inline only](feedback_api_key_inline_only.md) — key only for the one paid command, never stored; I never run `--yes` myself
+- [Compute: dev laptop, GPU servers](project_compute.md) — laptop = development only (tests, smoke); experiments on servers, mostly A100 and B200; project moved to a server by git clone on 2026-12-04
+- [Self-contained, API-first](feedback_self_contained_api_first.md) — flagship API models + own testbeds; no plans that hinge on other groups' data, AWS or meetings
+- [Follow prior-work metrics](feedback_follow_prior_work_metrics.md) — shared threshold across tasks as in SHADE-Arena; plot data before proposing metric changes
+- [Cross-boundary monitoring literature](reference_cross_boundary_monitoring.md) — 2026 papers overlapping interval-wise review (TRACE, Context Rot, Auto Mode, distributed attacks); open gaps
+- [Ledger without padding (parked)](project_ledger_unpadded_plan.md) — 2026-12-01 plan to prove the ledger on 34 naturally split unpadded runs + key-removed control; resume when asked
+- [Academic slides, no big numbers](feedback_academic_slides.md) — sync decks use tables/plots/inline numbers, not 36–44pt stat callouts (user: 'marketing slide')

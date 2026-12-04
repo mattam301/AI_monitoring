@@ -1,0 +1,18 @@
+# S0b: the real Stable Diffusion autoencoders on a laptop (Apple MPS or CPU), a handful of synthetic covers.
+# Checks that every component runs on real models and gives a first look; not a result.
+# Downloads about 1 GB of public weights to the Hugging Face cache on first use.
+run_id: smoke_sd
+seed: 20261119
+device: auto
+resolution: 256
+images: {source: synthetic, n: 6, kinds: [texture, patches, noise]}
+vaes:
+  sd_mse: {kind: pretrained, repo: stabilityai/sd-vae-ft-mse}   # the sender's (deployment) autoencoder
+  sd_ema: {kind: pretrained, repo: stabilityai/sd-vae-ft-ema}   # identical encoder, different decoder
+  sdxl: {kind: pretrained, repo: stabilityai/sdxl-vae}          # same architecture, independently trained
+channel: {vae: sd_mse, key_seed: 7}
+monitors: [sd_mse, sd_ema, sdxl]
+decoders: [cover, zero, neighbors]
+grid: {eps: [1.0, 2.0, 5.0], k: [20], carriers: [random, stability], repetition: [1]}
+ops: [none, "jpeg:75", "noise:0.02", "resize:0.5", "vae:sdxl"]
+analysis: {reliable_ber: 0.01, stealth_auc: 0.60, n_boot: 200}
