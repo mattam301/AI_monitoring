@@ -1,9 +1,6 @@
 # Decisions: Direction 2, what a screenshot monitor misses
 
-Shared log between the user and Claude Code for `D2_MULTIMODAL.md`, `EXPERIMENTS.md` and the code. Newest entries
-first. Claude Code adds an entry for every choice the plan left open and never overwrites the user's entries. The log
-from 2026-11-17 to 2026-11-26 (the ten hypotheses, `latent_trilemma`, the first `preprocessing_gap`) is in
-`../archive/docs/DECISIONS_D2_2026-11-17_to_26.md`.
+
 
 ## Settings (the user edits these)
 
