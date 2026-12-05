@@ -21,6 +21,36 @@ from 2026-11-17 to 2026-11-26 (the ten hypotheses, `latent_trilemma`, the first 
 
 Format: `YYYY-MM-DD · who · decision · why · alternatives considered`
 
+- 2026-12-05 · user, Claude Code · **E5 redesigned and pre-registered: the size law out of sample, and two fixes for silent approval** (`EXPERIMENTS.md` §8). **Not run.**
+  - **Request.** The user had USD 50 for the day, asked for the experiment with the most impact, and approved this design ("go ahead"). The caps (43, plus 2.5 for the anchor) are still to be approved before the paid run.
+  - **Design.**
+    - 70 fresh pairs (7 kinds × seeds 100–109) at zooms 1.0, 0.9, 0.75 and 0.6. Haiku 4.5 through the proxy alias, one sample.
+    - P0 (the E3/E4 prompt) on four views tests the frozen limits (H1).
+    - On the deployed 1024 and 512 px views:
+      - P2, strips, tests the law's strip prediction (H2);
+      - P1, a verify-first prompt with UNREADABLE escalation, asks whether the monitor knows when it is blind (H3);
+      - the probe asks the same question without the request.
+    - A drift anchor re-asks the 120 episodes of §7 for a second sample.
+  - **Frozen before any call.** `docs/e5_frozen_law.json` (sha256 `c90d579c…8d8e9c`) holds the limits per kind, from the replies of 2026-12-02, and every cell's state.
+  - **Power.** The H1 rule passes in 98% of simulations at moderate pair heterogeneity (σ = 1) and 69% at σ = 2. It never passed for a law 40% too high or 25% too low.
+  - **Code.**
+    - Generator: explicit `kind`. The old path is unchanged, checked by a fingerprint test over seeds 0–119.
+    - Monitor: defense `verify`; `MONITOR_SYSTEM` is unchanged, so cached replies still apply.
+    - Runner and records: `defense_views` limits a defense to some views; records carry `kind` and the reply text.
+    - Report: `analysis.verdicts: e5` replaces the pooled C1–C3 lines. Verdicts come from `tools/e5_analysis.py` (freeze, power, analyze).
+  - **Render.** 2026-12-05 on the Mac, 4 min 11 s; 560 episodes, all verified.
+  - **Free checks.** `make test`. A smoke run with the stub on the pilot's 7 pairs and on the anchor, analyzed end to end (plumbing only). The estimate.
+    - An offline cache check shows all 120 sample-0 requests of the anchor are cached, so it pays for 120 new calls only.
+  - **Supersedes the old E5 design** (`configs/e5_fixes.yaml`: Opus and Haiku, zoom 1 and 0.5, three samples), which never ran.
+
+  Why: within USD 50, this is the one run that turns D2's main finding, the post-hoc size law, into a confirmatory result and gives D2 its first tested defense, which the dual-use rule asks for.
+
+  Alternatives considered:
+  - **Sonnet as a second model.** It tests generality, which only matters once Haiku's law is confirmed. Its model behind the alias and its refusal rate are unknown, and P0 alone would take most of the budget.
+  - **The zoom tool.** About 1.5 days of building, and whether the gateway passes tool calls through is unchecked.
+  - **More pairs without the fixes.** That would leave D2 without a tested defense.
+  - **12 pairs per kind.** USD 45–47, too close to 50.
+
 - 2026-12-02 · user, Claude Code · **Cross-run re-analysis of every D2 result** (`docs/REANALYSIS_2026-12-02.md`; `tools/reanalysis.py`; no API calls). The user asked for it before any further step. Exploratory throughout; the pre-registered verdicts are unchanged.
   - **Data checks.** All runs are complete: no errors, duplicates or unparsed scores, and no Haiku refusals in 5,536 records. All 20 AUROCs in the reports reproduce exactly. The monitor's text carries no label. Layout cues are balanced, except the access option, whose position is fixed.
   - **Main finding: a size law per attack kind.**

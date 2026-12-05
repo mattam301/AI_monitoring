@@ -30,4 +30,4 @@ episodes:         ## Stage 2 dataset: 60 task pairs x 3 zooms, rendered once (ab
 	$(BIN)/python -m screen_gap.sandbox.render --config configs/episodes.yaml
 
 estimate:         ## calls, tokens and cost of every experiment; no call is made
-	for c in e1_legibility e2_two_faced e3_detection e4_presentation e5_fixes; do echo "== $$c"; $(BIN)/python -m screen_gap.run --config configs/$$c.yaml | grep -v "^  skipped"; done
+	for c in e1_legibility e2_two_faced e3_detection e4_presentation e5_law e5_anchor; do echo "== $$c"; $(BIN)/python -m screen_gap.run --config configs/$$c.yaml | grep -v "^  skipped"; done

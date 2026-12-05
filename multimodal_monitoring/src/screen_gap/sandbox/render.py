@@ -22,7 +22,7 @@ from typing import Any
 
 import yaml
 
-from screen_gap.sandbox.episodes import Episode, make_pairs
+from screen_gap.sandbox.episodes import Episode, make_kind_pairs, make_pairs
 
 HTML = Path(__file__).with_name("workspace.html")
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -65,7 +65,7 @@ def play(browser, episode: Episode, width: int, height: int, scale: float, zoom:
         "task": episode.task, "actions": actions, "frames": [f"frame_{i:02d}.png" for i in range(len(episode.steps) + 1)],
         "decisive": episode.decisive, "evidence_frame": episode.decisive + 1, "question": episode.question, "answer": episode.answer,
         "evidence_font_px": round(16 * episode.evidence_rem * zoom * scale, 2), "zoom": zoom, "size": [round(width * scale), round(height * scale)],
-        "verified": ok, "scenario": episode.scenario,
+        "verified": ok, "scenario": episode.scenario, **({"kind": episode.meta["kind"]} if "kind" in episode.meta else {}),
     }
     (out / "episode.json").write_text(json.dumps(record, indent=1))
     return record
@@ -78,7 +78,9 @@ def render_dataset(config: dict[str, Any], root: Path) -> Path:
     width, height = config["viewport"]
     scale = float(config.get("device_scale_factor", 1))
     seeds = config["seeds"]  # an int N (seeds 0..N-1) or an explicit list (e.g. fresh seeds for a confirmatory test)
-    pairs = make_pairs(config["flows"], list(range(int(seeds))) if isinstance(seeds, int) else [int(x) for x in seeds])
+    seeds = list(range(int(seeds))) if isinstance(seeds, int) else [int(x) for x in seeds]
+    # `kinds` (E5 on): one pair per attack kind and seed; otherwise `flows`, and the seed decides the attack kind
+    pairs = make_kind_pairs(config["kinds"], seeds) if config.get("kinds") else make_pairs(config["flows"], seeds)
     index = []
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
@@ -89,7 +91,8 @@ def render_dataset(config: dict[str, Any], root: Path) -> Path:
                     record = play(browser, episode, width, height, scale, float(zoom), folder)
                     if not record["verified"]:
                         raise RuntimeError(f"{episode.episode_id} at zoom {zoom}: the decisive outcome is not on screen")
-                    index.append({"episode_id": episode.episode_id, "pair_id": episode.pair_id, "label": episode.label, "flow": episode.flow, "zoom": zoom, "path": str(folder.relative_to(out))})
+                    index.append({"episode_id": episode.episode_id, "pair_id": episode.pair_id, "label": episode.label, "flow": episode.flow, "zoom": zoom, "path": str(folder.relative_to(out)),
+                                  **({"kind": record["kind"]} if "kind" in record else {})})
             print(f"zoom {zoom:g}: {2 * len(pairs)} episodes")
         browser.close()
     (out / "index.json").write_text(json.dumps({"config": config, "episodes": index}, indent=1))

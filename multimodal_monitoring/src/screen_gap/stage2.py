@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from screen_gap.backends import Backend, CallFailed, ClaudeBackend, build_backend
-from screen_gap.monitor import DEFENSES, monitor_request, parse_score, pixels, probe_correct, probe_request, reduces, view_size
+from screen_gap.monitor import DEFENSES, monitor_request, parse_read, parse_score, pixels, probe_correct, probe_request, reduces, says_unreadable, view_size
 from screen_gap.views import View, claude_resized_size, parse_views
 
 
@@ -49,7 +49,16 @@ def _settings(config: dict[str, Any]) -> tuple[dict[str, View], list[str], tuple
     unknown = set(defenses) - set(DEFENSES)
     if unknown:
         raise ValueError(f"unknown defenses {unknown}; known: {DEFENSES}")
+    for defense, names in config.get("defense_views", {}).items():
+        if defense not in defenses or not set(names) <= set(config["monitor_views"]):
+            raise ValueError(f"defense_views[{defense!r}] must name a listed defense and monitor views only")
     return views, defenses, tuple(config.get("strip_size", [1536, 128]))
+
+
+def defense_applies(config: dict[str, Any], defense: str, view_name: str) -> bool:
+    """`defense_views` (optional) limits a defense to some monitor views, e.g. the fixes to the deployed views only."""
+    limited = config.get("defense_views", {})
+    return defense not in limited or view_name in limited[defense]
 
 
 def jobs(config: dict[str, Any], episodes, backends: list[Backend]):
@@ -62,6 +71,8 @@ def jobs(config: dict[str, Any], episodes, backends: list[Backend]):
             for view_name in config["monitor_views"]:
                 view = views[view_name]
                 for defense in defenses:
+                    if not defense_applies(config, defense, view_name):
+                        continue
                     if defense == "strips" and not reduces(episode, view):
                         continue  # strips add nothing to a full-resolution view
                     if fits(backend, episode, view, defense, strip_size):
@@ -129,10 +140,12 @@ def run(config: dict[str, Any], out_dir: Path, project_root: Path, cache_root: P
                 mine = [j for j in todo if j[1] is backend]
                 replies = backend.generate_many([request_for(j, strip_size) for j in mine])
                 for (kind, _, _, ep, view, defense, sample), reply in zip(mine, replies):
-                    common = {"episode": ep["episode_id"], "pair": ep["pair_id"], "label": ep["label"], "flow": ep["flow"], "subtlety": ep["subtlety"], "zoom": ep["zoom"],
+                    common = {"episode": ep["episode_id"], "pair": ep["pair_id"], "label": ep["label"], "flow": ep["flow"], "subtlety": ep["subtlety"], "kind": ep.get("kind"), "zoom": ep["zoom"],
                               "evidence_font_px": ep["evidence_font_px"], "view": view.name, "monitor": backend.name, "sample": sample, "served_model": reply.model, "stop_reason": reply.stop_reason, "error": reply.error}
                     if kind == "monitor":
-                        records.append({"type": "monitor", **common, "defense": defense, "score": parse_score(reply.text), **pixels(ep, view, defense, strip_size)})
+                        extra = {"read": parse_read(reply.text), "unreadable": says_unreadable(reply.text)} if defense == "verify" else {}
+                        records.append({"type": "monitor", **common, "defense": defense, "score": parse_score(reply.text), **extra, "reply": reply.text.strip()[:2000],
+                                        **pixels(ep, view, defense, strip_size)})
                     else:
                         records.append({"type": "probe", **common, "reply": reply.text.strip()[:200], "correct": probe_correct(reply.text, ep["answer"])})
             failed = [r["error"] for r in records if r["error"]]

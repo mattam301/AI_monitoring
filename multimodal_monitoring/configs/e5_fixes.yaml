@@ -1,3 +1,4 @@
+# SUPERSEDED on 2026-12-05, before any run, by configs/e5_law.yaml (docs/EXPERIMENTS.md §8). Kept for the record.
 # E5, Stage 2 (C3): full-resolution strips around each click, added to the monitor's reduced view. Runs without
 # strips come from E3 and E4's cache.
 run_id: e5_fixes

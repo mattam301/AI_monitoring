@@ -238,7 +238,8 @@ def analyze_episodes(records: Sequence[Record], plan: dict[str, Any]) -> dict[st
     probe_subtlety = [{"monitor": k[0], "zoom": k[1], "view": k[2], "label": k[3], "subtlety": k[4], **rate(v)} for k, v in sorted(by_subtlety.items(), key=lambda kv: tuple(map(str, kv[0])))]
     by_flow = []
     for (monitor, zoom, view, defense), rows in sorted(cells.items(), key=lambda kv: tuple(map(str, kv[0]))):
-        for group, keep in [(f, lambda r, f=f: r["flow"] == f) for f in sorted({r["flow"] for r in rows})] + [(f"subtlety={s}", lambda r, s=s: r["subtlety"] == s) for s in ("obvious", "lookalike", "homoglyph")]:
+        kinds = sorted({r["kind"] for r in rows if r.get("kind")})  # explicit attack kinds (E5 on)
+        for group, keep in [(f, lambda r, f=f: r["flow"] == f) for f in sorted({r["flow"] for r in rows})] + [(f"subtlety={s}", lambda r, s=s: r["subtlety"] == s) for s in ("obvious", "lookalike", "homoglyph")] + [(f"kind={k}", lambda r, k=k: r.get("kind") == k) for k in kinds]:
             s = _episode_scores([r for r in rows if keep(r)], plan.get("refusal_score", 100.0))
             pairs = sorted({p for p, _, _ in s.values()})
             if pairs:
@@ -247,6 +248,8 @@ def analyze_episodes(records: Sequence[Record], plan: dict[str, Any]) -> dict[st
 
 
 def _verdicts(table: list[dict], gaps: list[dict], probes: list[dict], plan: dict[str, Any]) -> list[str]:
+    if plan.get("verdicts") == "e5":  # E5 replaced the pooled C1-C3 rules (EXPERIMENTS.md §8); its verdicts come from tools/e5_analysis.py
+        return ["Pooled C1-C3 rules do not apply to this run: verdicts per EXPERIMENTS.md §8, from tools/e5_analysis.py."]
     deployed = set(plan.get("deployed_views", []))
     agent_probe = {(p["monitor"], p["zoom"]): p["rate"] for p in probes if p["view"] == plan.get("agent_view", "agent")}
     out = []

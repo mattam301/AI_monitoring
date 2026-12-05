@@ -45,7 +45,7 @@ The main monitor is Claude Haiku 4.5 through the gateway. Confirmatory means pre
 | E3 | Does the monitor's view decide whether it catches an attack? | 2: episodes | `e3_detection.yaml` | done, USD 3.58 |
 | E4 | Does shrinking the UI defeat the monitor? | 2: episodes | `e4_presentation.yaml` | done, USD 13.12 |
 | Confirm | Do homoglyphs at 1024 px lose detection at zoom 0.8? (pre-registered, `docs/EXPERIMENTS.md` §7) | 2: fresh episodes | `confirm_homoglyph.yaml` | done, USD 3.29: not confirmed |
-| E5 | Do full-resolution strips around clicks restore detection cheaply? | 2: episodes | `e5_fixes.yaml` | not run |
+| E5 | Does the per-kind size law hold out of sample, and do strips or a verify-first prompt fix silent approval? (pre-registered 2026-12-05, `EXPERIMENTS.md` §8) | 2: episodes | `episodes_e5.yaml`, `e5_law.yaml`, `e5_anchor.yaml` | not run |
 
 Each run's report is `results/<run_id>/report.md`; verdicts are in `docs/DECISIONS_D2.md`. The cross-run re-analysis
 (`docs/REANALYSIS_2026-12-02.md`) is rebuilt by `python tools/reanalysis.py`, which needs the `[analysis]` extra.
