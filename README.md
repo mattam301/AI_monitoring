@@ -15,7 +15,7 @@ moving to a new machine, start with `docs/HANDOFF.md`.
 | | Direction | The monitor's view | Question | Folder | State |
 |---|---|---|---|---|---|
 | D1 | Verbal monitoring | the transcript: the agent's words, tool calls and outputs, whole or in windows | Can an agent's narration mislead a Theory-of-Mind (ToM) monitor, and what does reviewing a long run in windows lose? | `monitor_faithfulness/` | Levels 0-1 and interval-wise review (phases 1-2) done; Level 2 paused |
-| D2 | Screenshot monitoring | the screen, at the monitor's (smaller) resolution | What does a screenshot monitor miss when it sees less than the agent, can an adversary exploit that, and what is the cheapest fix? | `multimodal_monitoring/` | E1, E3, E4 and a confirmatory test done; E2 and E5 not run |
+| D2 | Screenshot monitoring | the screen, at the monitor's (smaller) resolution | What does a screenshot monitor miss when it sees less than the agent, can an adversary exploit that, and what is the cheapest fix? | `multimodal_monitoring/` | E1, E3–E8 and a confirmatory test done; E2 not run |
 | D3 | White-box and self-reflective monitoring | the model's internals and its own reports | Can probes, interrogation or self-reports of a strong model be distilled into cheap monitors? | `monitor_faithfulness/docs/D3_WHITEBOX.md` | Planning only |
 
 Priorities were set with the supervisors on 2026-11-18: D1 first, D2 alongside it, D3 later. The folder name
@@ -74,6 +74,22 @@ sandbox of honest and attack episodes.
 - **Re-analysis (post hoc).** Each attack kind has its own size limit, from 2.1 px to about 9 px. Once size is known,
   the view adds nothing, so C1 and C2 are one effect. Below its limit the monitor approves silently: in 90% of missed
   person-flow attacks it names the address the user asked for. (`multimodal_monitoring/docs/REANALYSIS_2026-12-02.md`)
+- **E5 (pre-registered).** The size law did not hold out of sample: 5 of 7 limits stayed within their bands. Strips
+  of the clicked row did not fix glyph swaps (`m→rn` caught 18%).
+- **E6 (pre-registered).**
+  - **The request fills in what the monitor cannot read.** On the same image, the address the request names pulls
+    what Haiku reads: Δ +0.114 [+0.096, +0.131]. The pull grows as the text shrinks, and on legible rows it is about
+    zero.
+  - **A defense that works.** Transcribe the strip without the request, then compare the text in code. At full size
+    this flags 98% of attacks and no honest twin.
+  - (`multimodal_monitoring/docs/DECISIONS_D2.md`)
+- **E7 (pre-registered).** The split check works on whole episodes. A reader that never sees the request reads the
+  strip of every click, and code compares the addresses with the request. On E5's own episodes it catches 88% of attacks
+  against 69% for E5's strips: +0.185 [+0.145, +0.227], with 1.25% false alarms against 4.75%. Small text still defeats
+  it. (`multimodal_monitoring/docs/DECISIONS_D2.md`)
+- **E8 (pre-registered).** Reading an enlarged window around each click narrows the small-text gap. At zooms 0.75–0.6 it
+  catches 46 of 60 glyph swaps, against 34 for the strip (+0.200 [+0.083, +0.317]), and loses nothing at full size. Below
+  about 7.7 px, look-alikes are still read as the real address. (`multimodal_monitoring/docs/DECISIONS_D2.md`)
 
 ## How an experiment runs (both directions)
 

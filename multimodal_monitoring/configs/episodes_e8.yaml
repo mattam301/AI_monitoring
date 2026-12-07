@@ -1,0 +1,12 @@
+# Fresh episodes for E8 (pre-registered 2026-12-06, approved by the user before any run; docs/EXPERIMENTS.md §11): the five
+# address kinds x 10 seeds = 50 task pairs. Seeds 120-129 were never used (E3/E4 0-14, §7 17-59, E5 100-109, E6 110-119).
+# The person-targeted kinds take the flow by the seed's parity (even: share_file, odd: forward_mail), so 25 pairs of each.
+# Zoom 0.5 is new for these flows; it gives E8's boundary (the address at 6.4 px on E5's scale).
+# Render on the Mac that rendered E3-E6: frames depend on the system's fonts.
+# python -m screen_gap.sandbox.render --config configs/episodes_e8.yaml
+out: data/episodes/e8_window
+viewport: [1920, 1080]
+device_scale_factor: 1
+zooms: [1.0, 0.9, 0.75, 0.6, 0.5]
+kinds: [person, domain, l1, o0, mrn]
+seeds: [120, 121, 122, 123, 124, 125, 126, 127, 128, 129]

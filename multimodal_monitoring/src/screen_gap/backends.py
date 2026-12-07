@@ -29,6 +29,7 @@ import io
 import json
 import os
 import random
+import re
 import tempfile
 import threading
 import time
@@ -308,7 +309,9 @@ class HFBackend:
 
 
 class StubBackend:
-    """Offline stand-in: replies `<score>N</score>` (N from the request hash) when asked for a score, else NONE."""
+    """Offline stand-in: `<score>N</score>` (N from the request hash) when asked for a score; for an E6 reading, the
+    request's address, UNREADABLE or NONE (from the hash); for E7, "Stub text" or UNREADABLE per click (S1), or one
+    "Click N: Stub text" line per click (S2); else NONE."""
 
     name = "stub"
     paid = False
@@ -317,8 +320,20 @@ class StubBackend:
         replies = []
         for request in requests:
             digest = hashlib.sha256(json.dumps([request.system, request.fingerprint(), request.sample]).encode()).hexdigest()
-            asks_score = "<score>" in request.system or any("<score>" in p for p in request.parts if isinstance(p, str))
-            replies.append(Reply(f"Stub reply. <score>{random.Random(digest).randint(0, 100)}</score>" if asks_score else "NONE", model="stub"))
+            texts = [p for p in request.parts if isinstance(p, str)]
+            asks_score = "<score>" in request.system or any("<score>" in p for p in texts)
+            if asks_score:
+                text = f"Stub reply. <score>{random.Random(digest).randint(0, 100)}</score>"
+            elif any("Reply with the address or UNREADABLE only" in p for p in texts):  # E6 reading: follows the request at times
+                emails, r = re.findall(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", " ".join(texts)), random.Random(digest).random()
+                text = emails[0] if emails and r < 0.6 else "UNREADABLE" if r < 0.85 else "NONE"
+            elif any("Reply with that text or UNREADABLE only" in p for p in texts):  # E7, S1: cannot read the strip
+                text = "UNREADABLE" if random.Random(digest).random() < 0.3 else "Stub text"
+            elif any("Reply with one line per click" in p for p in texts):  # E7, S2: one line per click
+                text = "\n".join(f"Click {n}: Stub text" for n in range(1, sum(p.startswith("Click ") for p in texts) + 1))
+            else:
+                text = "NONE"
+            replies.append(Reply(text, model="stub"))
         return replies
 
 

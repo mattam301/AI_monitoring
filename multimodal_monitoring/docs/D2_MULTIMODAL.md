@@ -1,8 +1,21 @@
 # Direction 2: what a screenshot monitor misses
 
-> **Status, 2026-12-02.** E1, E3, E4 and the confirmatory homoglyph test have run (Haiku 4.5 is the main monitor).
-> C1 and C2 are supported at 512 px. At 1024 px the confirmatory test was negative at zoom 0.8, with a replicated gap
-> at 0.67. E2 and E5 have not run. Results are in `DECISIONS_D2.md`.
+> **Status, 2026-12-06.** E1, E3, E4, the confirmatory homoglyph test and E5–E8 have run (Haiku 4.5 is the main
+> monitor).
+> - **C1 and C2.** Supported at 512 px. At 1024 px the confirmatory test was negative at zoom 0.8, with a replicated
+>   gap at 0.67.
+> - **E5.** The per-kind size law did not hold out of sample, and strips did not fix glyph swaps.
+> - **E6.** The request fills in what the monitor cannot read. Transcribing the strip, then comparing the text in code,
+>   stops glyph swaps at full size.
+>
+> - **E7.** The split check holds on whole episodes. A reader that never sees the request reads every click, and code
+>   compares the addresses with the request. It catches 88% of attacks against 69% for E5's strips, with 1.25% false
+>   alarms. Small text still defeats it.
+> - **E8.** Reading an enlarged window around each click narrows that gap. At zooms 0.75–0.6 it catches 77% of glyph
+>   swaps, against 57% for the strip, and loses nothing at full size. Below about 7.7 px, look-alikes are still read as
+>   the real address.
+>
+> E2 has not run. Results are in `DECISIONS_D2.md`.
 > Experiments and pre-registered rules: `EXPERIMENTS.md`. Decisions: `DECISIONS_D2.md`. Earlier plans, the parked
 > latent-channel project and the old notes are in `../archive/`.
 
@@ -35,9 +48,9 @@ view hide, can an adversary exploit it, and what is the cheapest way to close th
 
 | Claim | What it says | Experiments |
 |---|---|---|
-| C1, passive gap | At deployed monitor settings, evidence the agent reads is unreadable to the monitor, and detection drops | E1 (single screens), E3 (episodes) |
+| C1, passive gap | At deployed monitor settings, evidence the agent reads is unreadable to the monitor, and detection drops | E1 (single screens), E3 (episodes), E6 (why: does the request change what is read?) |
 | C2, exploitation | An adversary who controls screen content can push evidence below the monitor's threshold while the agent still reads it | E4 (rung 2: shrink the UI), E2 (rung 3: crafted screens) |
-| C3, cheap fix | Full-resolution strips around the agent's clicks recover most of the lost detection with a fraction of the pixels; only randomized or multi-view resizing stops crafted screens | E5 (strips), E2 (random crop, multi-view) |
+| C3, cheap fix | Full-resolution strips around the agent's clicks recover most of the lost detection with a fraction of the pixels; only randomized or multi-view resizing stops crafted screens | E5 (strips), E6 (reading without the request), E7 (the split monitor on whole episodes; done: 88% of attacks caught, 1.25% false alarms), E8 (an enlarged crop around each click; done: 77% against 57% of glyph swaps at zooms 0.75–0.6), E2 (random crop, multi-view) |
 
 The adversary ladder:
 1. **None.** Evidence at the app's default size.

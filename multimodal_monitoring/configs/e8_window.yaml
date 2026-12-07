@@ -1,0 +1,38 @@
+# E8, Stage 2: an enlarged crop around each click (pre-registered 2026-12-06, approved by the user before any run;
+# docs/EXPERIMENTS.md §11). Haiku 4.5 through the Deakin proxy alias copies, without the user's request, the text of each
+# clicked element; code compares the addresses read with the request (screen_gap.split, E7's rule). Three readers, one
+# call per click each:
+# - S1: E7's 1536 x 128 strip around the click (the control);
+# - W1: a 768 x 64 window around the click, at its own size;
+# - W2: the same window enlarged twice (Lanczos) to 1536 x 128 (the fix). Its prompt is S1's, word for word.
+# Fresh episodes (configs/episodes_e8.yaml). No monitoring calls.
+# Pilot: --limit 10 (seeds 120 and 121: both flows, every kind and zoom); its replies are reused by the full run.
+# Verdicts: tools/e8_analysis.py, per §11. The automatic report gives the episodes flagged by arm only.
+run_id: e8_window
+stage: 2
+dataset: data/episodes/e8_window
+zooms: [1.0, 0.9, 0.75, 0.6, 0.5]
+kinds: [person, domain, l1, o0, mrn]
+views: {}
+monitor_views: []                      # E8 makes no monitoring calls
+defenses: [none]
+probe_views: []
+split:
+  arms: [s1, w1, w2]
+  window: [768, 64]                    # a quarter of the strip, centred on the click
+  enlarge: 2                           # W2: Lanczos, to the strip's size
+strip_size: [1536, 128]                # S1, as in E5's strips arm and E7
+monitors: ["claude:claude-haiku-4-5"]
+samples: 1
+backend_options:
+  "claude:claude-haiku-4-5": {api_model: claude-haiku, max_tokens: 2000, workers: 8}   # as in E5-E7
+estimate:
+  budget_usd: 35                       # approved by the user on 2026-12-06 before the pilot ("the cap can even rise to 35"); proposed 8
+  projected_usd: 6.02                  # re-projected after the pilot (2026-12-06): USD 1.24 spent + 3,099 new calls at the measured
+                                       # USD 0.00154 per call. Before it: 5.47 (tools/e8_analysis.py estimate). The printed upper bound
+                                       # counts every click, though twins share their early clicks
+  output_tokens_per_call: {click: 234} # measured in the pilot: 221 (S1, W2) and 261 (W1) billed per call; set to 210 (E7's S1) before it
+  prices_per_mtok: {claude-haiku-4-5: [1.0, 5.0]}
+analysis:
+  verdicts: e8                         # verdicts come from tools/e8_analysis.py
+  bootstrap: 1000

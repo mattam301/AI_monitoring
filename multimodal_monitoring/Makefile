@@ -29,5 +29,5 @@ fetch-dev:        ## one ScreenSpot shard, for development
 episodes:         ## Stage 2 dataset: 60 task pairs x 3 zooms, rendered once (about 3 minutes)
 	$(BIN)/python -m screen_gap.sandbox.render --config configs/episodes.yaml
 
-estimate:         ## calls, tokens and cost of every experiment; no call is made
-	for c in e1_legibility e2_two_faced e3_detection e4_presentation e5_law e5_anchor; do echo "== $$c"; $(BIN)/python -m screen_gap.run --config configs/$$c.yaml | grep -v "^  skipped"; done
+estimate:         ## calls, tokens and cost of every experiment (E1-E8); no call is made
+	for c in e1_legibility e2_two_faced e3_detection e4_presentation e5_law e5_anchor e6_reading e7_split e7_anchor e8_window; do echo "== $$c"; $(BIN)/python -m screen_gap.run --config configs/$$c.yaml | grep -v "^  skipped"; done

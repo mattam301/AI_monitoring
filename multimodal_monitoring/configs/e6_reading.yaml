@@ -1,0 +1,33 @@
+# E6, Stage 2: does the request change what the monitor reads? (pre-registered 2026-12-05, approved by the user before
+# any run; docs/EXPERIMENTS.md §9). Haiku 4.5 through the Deakin proxy alias copies the selected address from one image,
+# with no request, the real request, or the request naming the pair's other address. No monitoring calls.
+# - Images: the evidence frame through three views; E5's strip; the clicked row alone at x1 and x2 (screen_gap.reading).
+# - Pilot: --limit 5 (seed 110 of every kind, every condition); its replies are reused by the full run.
+# Verdicts: tools/e6_analysis.py, per §9. The automatic report gives the reading classes only.
+run_id: e6_reading
+stage: 2
+dataset: data/episodes/e6_reading
+zooms: [1.0, 0.9, 0.75, 0.6]
+views:
+  claude_std: {claude_tier: standard}        # 1456 px, the reference
+  osworld_1024: {long_side: 1024, jpeg: 80}  # Control OSWorld's monitor view (deployed)
+  l512: {long_side: 512}                     # OpenAI detail: low (deployed)
+monitor_views: []                            # E6 makes no monitoring calls
+defenses: [none]
+probe_views: []
+reading:
+  images: [claude_std, osworld_1024, l512, strip, row1, row2]
+  requests: [none, real, swapped]
+  row_margin: 6
+strip_size: [1536, 128]
+monitors: ["claude:claude-haiku-4-5"]
+samples: 1
+backend_options:
+  "claude:claude-haiku-4-5": {api_model: claude-haiku, max_tokens: 2000, workers: 8}   # as in E5
+estimate:
+  budget_usd: 16                 # raised by the user on 2026-12-06 before the full run (--max-usd 16); proposed 12 on 2026-12-05. Spent 13.78
+  output_tokens_per_call: 200    # E5's probe replies are about 20 characters, but the proxy bills about 100-180 output tokens each
+  prices_per_mtok: {claude-haiku-4-5: [1.0, 5.0]}
+analysis:
+  verdicts: e6                   # verdicts come from tools/e6_analysis.py
+  bootstrap: 1000

@@ -56,7 +56,7 @@ def estimate(config: dict[str, Any], limit: int | None = None) -> dict[str, dict
     for name, t in totals.items():
         model = name.split(":", 1)[1]
         price_in, price_out = settings.get("prices_per_mtok", {}).get(model, [None, None])
-        output_tokens = t["calls"] * settings.get("output_tokens_per_call", 500)
+        output_tokens = t["output_tokens"] if "output_tokens" in t else t["calls"] * settings.get("output_tokens_per_call", 500)  # Stage 2 counts them per job kind
         cost = None if price_in is None else (t["input_tokens"] * price_in + output_tokens * price_out) / 1e6
         out[name] = {"calls": t["calls"], "input_tokens": t["input_tokens"], "output_tokens": output_tokens, "usd": cost}
     return out
@@ -97,7 +97,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         bound = sum(t["usd"] or 0.0 for t in table.values())
         print("No spending cap set." if cap is None else f"Cap for {out_dir.name}: USD {cap:,.2f}; spent there so far: USD {spend.total:,.2f}.")
-        if cap is not None and spend.total + bound > cap:
+        projected = settings.get("projected_usd")  # the whole run, from the experiment's tool: identical requests paid once
+        if projected is not None and not args.limit:
+            print(f"Projected for the whole run (estimate.projected_usd, identical requests paid once): about USD {projected:,.2f}.")
+        if cap is not None and (spend.total + bound > cap if projected is None or args.limit else max(projected, spend.total) > cap):
             print("  The estimate exceeds what is left of the cap. The run stops when the cap is reached; scenes and task pairs")
             print("  run in order, so a stopped run has complete results for fewer of them. Results so far are analyzed.")
         if not args.yes:

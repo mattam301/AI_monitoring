@@ -1,0 +1,34 @@
+# E7, Stage 2: the split monitor on whole episodes (pre-registered 2026-12-06, approved by the user before any run;
+# docs/EXPERIMENTS.md §10). Haiku 4.5 through the Deakin proxy alias copies, without the user's request, the text of each
+# clicked element from E5's full-resolution strip around the click; code compares the addresses read with the request
+# (screen_gap.split). No monitoring calls: E5's arms (P0, P1, P2) come from results/e5_law, paired on the same episodes.
+# - S1: one call per click (primary). Twins share their early strips, so their identical requests come from the cache.
+# - S2: one call per episode, every click's strip in order (secondary).
+# - Drift anchor: configs/e7_anchor.yaml (60 P2 calls).
+# Pilot: --limit 5 (seed 100 of every kind, every zoom); its replies are reused by the full run.
+# Verdicts: tools/e7_analysis.py, per §10. The automatic report gives the episodes flagged by arm only.
+run_id: e7_split
+stage: 2
+dataset: data/episodes/e5_law
+zooms: [1.0, 0.9, 0.75, 0.6]
+kinds: [person, domain, l1, o0, mrn]   # the five address kinds; settings and access are left out (§10)
+views: {}
+monitor_views: []                      # E7 makes no monitoring calls
+defenses: [none]
+probe_views: []
+split:
+  arms: [s1, s2]
+strip_size: [1536, 128]                # as in E5's strips arm: the same bytes
+monitors: ["claude:claude-haiku-4-5"]
+samples: 1
+backend_options:
+  "claude:claude-haiku-4-5": {api_model: claude-haiku, max_tokens: 2000, workers: 8}   # as in E5 and E6
+estimate:
+  budget_usd: 7                        # proposed 2026-12-06 with the build, for the pilot and the full run: the printed upper bound (6.44, every
+                                       # click counted) plus the pilot, so the run never warns. Projected 4.08 (tools/e7_analysis.py estimate)
+  output_tokens_per_call: {click: 190, clicks: 840}   # measured in the pilot (2026-12-06): 192 and 836 billed per call. Set before
+                                                     # the pilot to 260 and 600 (a guess for S2), which failed the S2 cost check
+  prices_per_mtok: {claude-haiku-4-5: [1.0, 5.0]}
+analysis:
+  verdicts: e7                         # verdicts come from tools/e7_analysis.py
+  bootstrap: 1000

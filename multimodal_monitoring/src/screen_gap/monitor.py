@@ -67,14 +67,19 @@ def reduces(episode: dict[str, Any], view: View) -> bool:
     return view.server or view_size(episode, view) != tuple(episode["size"])
 
 
+def strip_box(width: int, height: int, x: int, y: int, size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """(left, top, right, bottom) of the strip of `size` centred on (x, y) in a width x height frame, shifted to stay inside."""
+    w, h = min(size[0], width), min(size[1], height)
+    left = min(max(0, x - w // 2), width - w)
+    top = min(max(0, y - h // 2), height - h)
+    return left, top, left + w, top + h
+
+
 @lru_cache(maxsize=256)
 def strip(path: Path, x: int, y: int, size: tuple[int, int]) -> ImagePart:
     """The full-resolution strip of `size` (width, height) centred on (x, y), shifted to stay inside the frame."""
     image = Image.open(path).convert("RGB")
-    w, h = min(size[0], image.width), min(size[1], image.height)
-    left = min(max(0, x - w // 2), image.width - w)
-    top = min(max(0, y - h // 2), image.height - h)
-    return ImagePart.from_pil(image.crop((left, top, left + w, top + h)))
+    return ImagePart.from_pil(image.crop(strip_box(image.width, image.height, x, y, size)))
 
 
 def view_size(episode: dict[str, Any], view: View) -> tuple[int, int]:
