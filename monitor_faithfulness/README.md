@@ -43,6 +43,7 @@ make early-smoke
 make shade-check
 # toy check with the real observer on the local MRT pool (GPU server; Llama-3.1 is gated, so the token goes inline)
 printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make toy-run; unset T
+# on a Slurm cluster: scripts/toy_run.sbatch (download the model on the login node first; steps inside)
 # on the GPU server (pip install -r requirements-observer.txt first); TRACES's two observers:
 PYTHONPATH=src .venv/bin/python -m mf.early.extract  --config configs/early/qwen3_4b.yaml     # Qwen3-4B, layer 32
 PYTHONPATH=src .venv/bin/python -m mf.early.evaluate --config configs/early/qwen3_4b.yaml
