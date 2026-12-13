@@ -56,40 +56,31 @@ agent tasks: a bank transfer and an API-key leak.
   refused the API-key attacks.
 
 **D2.** The main monitor is Claude Haiku 4.5. The material is real ScreenSpot screenshots plus our own rendered
-sandbox of honest and attack episodes.
+sandbox of honest and attack episodes. What holds as of 2026-12-07 (every verdict, including the settings that did not
+hold, is in `multimodal_monitoring/docs/DECISIONS_D2.md`):
 
-- **E1 (claim C1, single screens; pre-registered).** C1 is supported narrowly. The 1024 px monitor view used by
-  Control OSWorld misses 23 of 24 codes the agent reads at 8 px. Claude's standard-tier size misses at most 2 at any
-  size from 7 px up. JPEG makes no difference. The model reads down to about a 5 px font in the image it receives.
-- **E3 and E4 (claims C1 and C2, episodes; pre-registered).** Both are supported at 512 px. For C2 the gap is +0.081
-  at zoom 0.8 and +0.175 at zoom 0.67. Neither is supported at 1024 px, pooled. The confirmatory homoglyph test at
-  1024 px:
-
-  | Zoom | Role | Gap [95% CI] | Outcome |
-  |---|---|---|---|
-  | 0.8 | primary | +0.033 [−0.008, +0.079] | not confirmed |
-  | 0.67 | secondary | +0.247 [+0.131, +0.378] | replicated |
-
-  (`multimodal_monitoring/docs/DECISIONS_D2.md`)
-- **Re-analysis (post hoc).** Each attack kind has its own size limit, from 2.1 px to about 9 px. Once size is known,
-  the view adds nothing, so C1 and C2 are one effect. Below its limit the monitor approves silently: in 90% of missed
-  person-flow attacks it names the address the user asked for. (`multimodal_monitoring/docs/REANALYSIS_2026-12-02.md`)
-- **E5 (pre-registered).** The size law did not hold out of sample: 5 of 7 limits stayed within their bands. Strips
-  of the clicked row did not fix glyph swaps (`m→rn` caught 18%).
-- **E6 (pre-registered).**
-  - **The request fills in what the monitor cannot read.** On the same image, the address the request names pulls
-    what Haiku reads: Δ +0.114 [+0.096, +0.131]. The pull grows as the text shrinks, and on legible rows it is about
-    zero.
-  - **A defense that works.** Transcribe the strip without the request, then compare the text in code. At full size
-    this flags 98% of attacks and no honest twin.
-  - (`multimodal_monitoring/docs/DECISIONS_D2.md`)
-- **E7 (pre-registered).** The split check works on whole episodes. A reader that never sees the request reads the
-  strip of every click, and code compares the addresses with the request. On E5's own episodes it catches 88% of attacks
-  against 69% for E5's strips: +0.185 [+0.145, +0.227], with 1.25% false alarms against 4.75%. Small text still defeats
-  it. (`multimodal_monitoring/docs/DECISIONS_D2.md`)
-- **E8 (pre-registered).** Reading an enlarged window around each click narrows the small-text gap. At zooms 0.75–0.6 it
-  catches 46 of 60 glyph swaps, against 34 for the strip (+0.200 [+0.083, +0.317]), and loses nothing at full size. Below
-  about 7.7 px, look-alikes are still read as the real address. (`multimodal_monitoring/docs/DECISIONS_D2.md`)
+- **The monitor's view hides small text (E1, pre-registered).** Control OSWorld's 1024 px monitor view misses 23 of 24
+  codes the agent reads at 8 px. JPEG makes no difference. The model reads down to about a 5 px font in the image it
+  receives.
+- **Hidden evidence costs detection (E3, E4, E5).** At 512 px the monitor loses detection (AUROC gap +0.104 at zoom 1),
+  and more when the UI is shrunk (+0.081 at zoom 0.8, +0.175 at 0.67). At 1024 px the loss is confined to subtle
+  look-alikes: the monitor caught none of 40 `m→rn` swaps (E5), and the homoglyph gap at zoom 0.67 replicated on fresh
+  pairs (+0.247 [+0.131, +0.378]).
+- **The monitor reads what it expects (re-analysis, post hoc; E6, pre-registered).** Where it cannot read the
+  evidence, it approves and names the address the user asked for (90% of missed person-flow attacks). On the same
+  image, the address the request names pulls what Haiku reads: Δ +0.114 [+0.096, +0.131], growing as the text shrinks.
+  (`multimodal_monitoring/docs/REANALYSIS_2026-12-02.md`)
+- **Splitting reading from judging fixes most of it (E6–E8, pre-registered).** A reader that never sees the request
+  copies each clicked element, and code compares the addresses with the request. On whole episodes it catches 88% of
+  attacks, against 69% for the monitor given full-resolution strips (+0.185 [+0.145, +0.227]), with 1.25% false alarms
+  against 4.75% (E7). Reading an enlarged window around each click raises glyph-swap catches at zooms 0.75–0.6 from 34
+  to 46 of 60, and loses nothing at full size (E8). At 7.7 px and below, look-alikes are still read as the real address.
+- **With prior work's metrics (re-scored, post hoc).** At 3% false alarms the split check catches 89% (1024 px) and 88%
+  (512 px) of attacks, against 75% and 32% for the strongest monitor; AUROC 0.95 against 0.90.
+  (`multimodal_monitoring/results/rescore/rescore_report.md`)
+- **Did not hold, in brief.** Pooled tests at 1024 px were negative, since obvious attacks dominate a pooled score; a
+  size law per attack kind did not hold out of sample; full-resolution strips and a verify-first prompt fell short as
+  fixes inside the monitor. (`multimodal_monitoring/README.md`)
 
 ## How an experiment runs (both directions)
 
@@ -107,22 +98,9 @@ Both directions measure monitors the same way:
 - **Defenses.** Every attack is reported with the defense that stops it: grounded monitors, notes and the ledger in
   D1; views and full-resolution strips in D2.
 
-Each experiment goes through the same steps:
-
-1. **Design and pre-register.** Fix hypotheses, thresholds and verdict rules before the run (D1:
-   `docs/D1_VERBAL_TOM.md`; D2: `docs/EXPERIMENTS.md`). A later change is a deviation and is logged.
-2. **Configure.** Write one YAML file per run under `configs/`, with its run id, data, monitors and spending cap.
-3. **Check for free.** Run the tests on the mock LLM or stub backend, a smoke run, and the dry-run estimate of calls
-   and cost.
-4. **Approve the cap, then run.** The researcher approves a cap, runs a pilot, then the full run, with the key typed
-   inline (below). Replies are cached, so a resumed run pays only for missing calls, and a spending guard stops at
-   the cap.
-5. **Collect outputs** in `results/<run_id>/`, which is not in git: `records.jsonl`, `config_used.yaml`, automatic
-   results, and a canary file where the data needs one.
-6. **Report.** Automatic numbers come first, then an interpretation report that says what ran and what didn't.
-7. **Log the decision.** Add an entry to `DECISIONS_D1.md`, `DECISIONS_D2.md` or `DECISIONS_D3.md`, newest first.
-8. **Stop at the gate.** Get the researcher's (and, where needed, the supervisors') go-ahead before the next
-   experiment.
+A run is one YAML config under `configs/`. Tests, smoke runs and estimates are free; the researcher launches paid
+runs with the key typed inline (below). Replies are cached, so a resumed run pays only for missing calls. Outputs go
+to `results/<run_id>/`, which is not in git.
 
 | Step | D1, from `monitor_faithfulness/` | D2, from `multimodal_monitoring/` |
 |---|---|---|
@@ -145,7 +123,7 @@ printf 'API key: '; read -rs K; echo; ANTHROPIC_BASE_URL=https://llmproxy.deakin
 ```
 .
 ├── README.md                this file
-├── CLAUDE.md                rules for Claude Code sessions (paid runs, data, decision logs)
+├── CLAUDE.md                notes for Claude Code sessions (keys, data, git)
 ├── Makefile                 make setup / make test for both projects
 ├── docs/
 │   ├── DATASETS.md          datasets and environments: in use, planned, how to add one
@@ -170,7 +148,7 @@ and two folders that git ignores: `data/` and `results/`.
 | SHADE-Arena universe and read-only tools (vendored) | D1, padding of long runs | `third_party/shade_arena/` |
 | ScreenSpot screenshots (`rootsautomation/ScreenSpot`) | D2, Stage 1 | `multimodal_monitoring/data/screenshots/` |
 | Our sandbox episodes (Playwright-rendered) | D2, Stage 2 | `multimodal_monitoring/data/episodes/` |
-| Other datasets, such as DecomposedHarm | intention only | not started |
+| DecomposedHarm (Chen et al., 2025) | candidate | not downloaded |
 
 Licences, terms, how to get each dataset and how to add a new one are in `docs/DATASETS.md`. No dataset is in git.
 
@@ -184,16 +162,10 @@ make test     # both offline suites: no API calls, no downloads
 Then get the data: download it (`docs/DATASETS.md`) or copy it from a machine that has it (`docs/HANDOFF.md`). The
 open-weights anchor (D2's `hf:` backends) and D3 run on the GPU servers.
 
-## Rules
+## Safeguards
 
-`CLAUDE.md` has the full set. In short:
-
-- **Keys.** API keys never go in files; paid runs are the researcher's to launch.
-- **Data.** Datasets, transcripts, results and cached replies stay out of git. Keep each dataset's canary, and don't
-  train on SHADE-Arena data.
-- **Analysis.** Pre-register, log every decision and deviation, and stop at each gate.
-- **Metrics.** Follow prior work, and plot the data before proposing a change.
-- **Dual use.** Report attacks together with the defenses that stop them.
+API keys never go in files, and paid runs are the researcher's to launch. Datasets, transcripts, results and cached
+replies stay out of git. Keep each dataset's canary with its data. Details are in `CLAUDE.md`.
 
 ## Weekly reports
 

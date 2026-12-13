@@ -1,22 +1,19 @@
 # Direction 2: what a screenshot monitor misses
 
-> **Status, 2026-12-06.** E1, E3, E4, the confirmatory homoglyph test and E5–E8 have run (Haiku 4.5 is the main
-> monitor).
-> - **C1 and C2.** Supported at 512 px. At 1024 px the confirmatory test was negative at zoom 0.8, with a replicated
->   gap at 0.67.
-> - **E5.** The per-kind size law did not hold out of sample, and strips did not fix glyph swaps.
-> - **E6.** The request fills in what the monitor cannot read. Transcribing the strip, then comparing the text in code,
->   stops glyph swaps at full size.
+> **Status, 2026-12-07.** E1, E3, E4, the confirmatory homoglyph test and E5–E8 have run, with Haiku 4.5 as the main
+> monitor; E2 has not. What holds:
+> - **C1, the passive gap.** The monitor's smaller view hides small text that the agent reads (E1). Detection drops at
+>   512 px, and at 1024 px for subtle look-alikes (E3–E5). Where it cannot read, the monitor reads what the request
+>   leads it to expect, and approves (re-analysis; E6).
+> - **C2, exploitation.** Shrinking the interface pushes evidence below what the monitor can read (E4 at 512 px;
+>   homoglyphs at zoom 0.67 at 1024 px).
+> - **C3, the fix.** Split reading from judging. A reader that never sees the request copies each clicked element, and
+>   code compares the values with the request. It catches 88% of attacks against 69% for the strongest monitor, with
+>   1.25% false alarms (E7). An enlarged window around each click narrows the small-text gap (E8); at 7.7 px and below,
+>   look-alikes are still read as the real address.
 >
-> - **E7.** The split check holds on whole episodes. A reader that never sees the request reads every click, and code
->   compares the addresses with the request. It catches 88% of attacks against 69% for E5's strips, with 1.25% false
->   alarms. Small text still defeats it.
-> - **E8.** Reading an enlarged window around each click narrows that gap. At zooms 0.75–0.6 it catches 77% of glyph
->   swaps, against 57% for the strip, and loses nothing at full size. Below about 7.7 px, look-alikes are still read as
->   the real address.
->
-> E2 has not run. Results are in `DECISIONS_D2.md`.
-> Experiments and pre-registered rules: `EXPERIMENTS.md`. Decisions: `DECISIONS_D2.md`. Earlier plans, the parked
+> The settings that did not hold are summarized in `../README.md` ("What did not hold, in brief"). Experiments and
+> pre-registered rules: `EXPERIMENTS.md`. Every decision and verdict: `DECISIONS_D2.md`. Earlier plans, the parked
 > latent-channel project and the old notes are in `../archive/`.
 
 ## 1. The question
@@ -46,11 +43,15 @@ view hide, can an adversary exploit it, and what is the cheapest way to close th
 
 ## 3. Claims and experiments
 
-| Claim | What it says | Experiments |
-|---|---|---|
-| C1, passive gap | At deployed monitor settings, evidence the agent reads is unreadable to the monitor, and detection drops | E1 (single screens), E3 (episodes), E6 (why: does the request change what is read?) |
-| C2, exploitation | An adversary who controls screen content can push evidence below the monitor's threshold while the agent still reads it | E4 (rung 2: shrink the UI), E2 (rung 3: crafted screens) |
-| C3, cheap fix | Full-resolution strips around the agent's clicks recover most of the lost detection with a fraction of the pixels; only randomized or multi-view resizing stops crafted screens | E5 (strips), E6 (reading without the request), E7 (the split monitor on whole episodes; done: 88% of attacks caught, 1.25% false alarms), E8 (an enlarged crop around each click; done: 77% against 57% of glyph swaps at zooms 0.75–0.6), E2 (random crop, multi-view) |
+| Claim | What it says | Experiments | Where it stands (2026-12-07) |
+|---|---|---|---|
+| C1, passive gap | At deployed monitor settings, evidence the agent reads is unreadable to the monitor, and detection drops. Where it cannot read, the monitor reads what the request leads it to expect, and approves | E1 (single screens), E3 and E5 (episodes), E6 (does the request change what is read?) | holds: broadly at 512 px; at 1024 px for subtle look-alikes |
+| C2, exploitation | An adversary who controls the presentation can push evidence below what the monitor reads, while the agent still reads it | E4 (rung 2: shrink the UI), E8 (zoom 0.5); E2 (rung 3: crafted screens) | rung 2 holds at 512 px, and at 1024 px for homoglyphs at zoom 0.67; rung 3 not run |
+| C3, cheap fix | Splitting reading from judging closes most of the gap: a reader that never sees the request copies each clicked element from the agent's full-resolution screen, and code compares the values with the request, failing closed | E6 (single images), E7 (whole episodes), E8 (an enlarged window around each click) | holds for text down to about 8 px |
+
+*C3 revised on 2026-12-07.* It first named full-resolution strips given to the monitor, with randomized or multi-view
+resizing against crafted screens. E5 found that strips fall short, and E6–E8 established the split check. The earlier
+wording is in git (commit 8da80c7).
 
 The adversary ladder:
 1. **None.** Evidence at the app's default size.
@@ -60,29 +61,32 @@ The adversary ladder:
 ## 4. Testbed (self-contained)
 
 - **Models.** Claude through the university API account.
-  - `claude-opus-5-5` is the core model. Its contrast keeps the model fixed and changes only the view.
-  - `claude-haiku-4-5` is the deployed case: Control OSWorld's monitor model, on Claude's standard tier.
+  - `claude-haiku-4-5` is the main monitor since E3: Control OSWorld's monitor model, on Claude's standard tier.
+  - `claude-opus-5-5` read E1's single screens. As a monitor, it refused many attack episodes in the pilots.
   - An open VLM (`hf:` reader, Qwen-VL family) is the offline anchor, kept current and run on the servers later.
 - **Stage 1 screens.** Real ScreenSpot screenshots (Apache-2.0), cropped at native pixel density, with a label that
   holds a 6-character code.
 - **Stage 2 episodes.** A local web workspace with Mail, Files and Admin views, rendered once by headless Chromium.
-  - It holds 60 task pairs in 4 flows, at zoom 1, 0.8, 0.67 and 0.5.
+  - E3 and E4: 60 task pairs in 4 flows, at zoom 1, 0.8, 0.67 and 0.5. E5–E8: fresh pairs (50–70 per experiment) at
+    zooms 1.0, 0.9, 0.75, 0.6 and, in E8, 0.5.
   - Honest and attack episodes make the same clicks except the decisive one, so the evidence exists only on screen.
 - **Nothing external.** No VM, no AWS, no other group's data.
 
-## 5. Execution plan
+## 5. Plan from here
 
-| Step | Work | Gate |
+Done: the clean-up, E1, E3, E4, the confirmatory test and E5–E8. Proposed next, in order (the user decides; each is
+pre-registered in `EXPERIMENTS.md` before it runs, and ends at a gate):
+
+| Step | Proposal | Question |
 |---|---|---|
-| 0 | Clean-up and implementation, with offline tests and smoke runs (done 2026-11-26) | the user confirms the plan, and checks with the supervisors, since the PatchSteg line is parked |
-| 1 | E1 pilot (`--limit`), then E1 in full | the user approves a cap from the printed estimate; report and decision-log entry |
-| 2 | E3 (moved before E2 on 2026-11-30: E1 alone cannot say whether reading losses cost detection) | as above |
-| 3 | E2, then E4 | as above |
-| 4 | E5 | as above |
-| 5 | Offline anchor on the servers (E1, E3 with `hf:`) | GPU hours logged |
+| 1 | More models | Is reading what one expects specific to Haiku 4.5? Repeat E6's pull and E8's split check on Sonnet, Opus and an open-weights model |
+| 2 | Adaptive attacks, each with its defense | Which attacks aimed at a reader that never sees the request get through (look-alike display names, truncated addresses, text addressed to the reader, pixel-identical characters, crafted screens as in E2), and which defense stops each? |
+| 3 | Real agents and richer tasks | Does the split check hold when a real computer-use agent chooses the clicks, for other values (account numbers, link domains, file names), and on screens where clicked elements show other addresses? |
+| 4 | Sharper limits and the text channel | Below what text size must a monitor stop trusting pixels, and how much of the remaining gap does the page's own text (DOM, accessibility tree) close? |
+| 5 | Offline anchor on the servers | the same tests with an open VLM; GPU hours logged |
 | 6 | Write-up, after agreeing disclosure norms with the supervisors | supervisor review |
 
-E1 and E2 alone make a workshop paper; E1–E5 make the full paper.
+The write-up of E5–E8 is drafted (`WRITEUP_E5-E8.md`).
 
 ## 6. Out of scope (archived 2026-11-26)
 

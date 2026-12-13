@@ -876,8 +876,9 @@ Details, secondary and exploratory analyses are in `DECISIONS_D2.md`.
   - But E6 showed the reader only the decisive click, and asked about its row.
 - **E5 (§8).** The strips arm showed the monitor the same strips, around every click, together with the frames and the
   request. At zoom 1.0 it caught 3 of 20 `m→rn` attacks.
-- **A free check of E5's replies** (2026-12-06, exploratory). P1 quoted, inside `<read>`, what the clicks selected,
-  with the strips in view.
+- **A free check of E5's replies** (2026-12-06, exploratory). P1 quoted, inside `<read>`, what the clicks selected.
+  *[Corrected 2026-12-07: this sentence ended "with the strips in view". P1 saw only the downscaled frames, with no
+  strips (`monitor.py`; `strip_pixels` is 0 in all 1,120 of its records). See `DECISIONS_D2.md`, 2026-12-07.]*
   - For 36 of 40 `m→rn` attacks at zooms 1.0 and 0.9, the quote is the requested address, often "confirmed by the
     final toast" of the downscaled frame. So inside the monitoring call the reading goes wrong, not only the verdict.
   - A free-form quote cannot feed a comparison in code. It names addresses that were not selected ("the look-alike …

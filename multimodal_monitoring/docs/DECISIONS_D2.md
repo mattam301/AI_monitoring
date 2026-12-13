@@ -30,6 +30,7 @@
 
 **Next.**
 - The write-up of E5–E8 (`WRITEUP_E5-E8.md`) is with the user for review.
+- A deck introducing D2 to the supervisors (2026-12-07) is with the user: `weekly_reports/` in the root folder.
 - Proposed next experiments, in order (the user decides):
   1. more models;
   2. adaptive attacks;
@@ -100,6 +101,52 @@ below, and what was spent is in "Spend by run".
 ---
 
 ## Entries (newest first)
+
+### 2026-12-07 · Summaries narrowed to what holds; a deck introducing D2 drafted; one factual error corrected
+
+**Who:** the user asked; Claude Code did it.
+
+**What happened.** D2 had not yet been discussed with the supervisors. The user asked for a detailed deck that
+introduces the problem, its potential and the proposed experiments, without the settings that failed. The user asked
+first for those settings to be cleaned out of the summaries, keeping only a brief insight from each.
+
+**Details.**
+- **Summaries.**
+  - `README.md` (this folder) now lists what holds, then "What did not hold, in brief".
+  - The root `README.md`'s D2 findings follow the same pattern.
+  - `D2_MULTIMODAL.md` restates the claims as they stand. C3 is now the split check, with a dated note of the
+    revision, and §5 lists the proposed next experiments.
+  - `REANALYSIS_2026-12-02.md` opens with a note: its size limits did not hold out of sample.
+- **Unchanged.**
+  - This log, `EXPERIMENTS.md` and the write-up keep the full record, including every pre-registered verdict that
+    failed.
+  - Every result, config and line of code is unchanged.
+- **The deck.** `weekly_reports/D2_Screenshot_Monitoring_Intro.pptx` in the root folder: 30 slides in the style of the
+  weekly decks.
+  - Its sections: the problem, the evidence that holds, the mitigation, the research potential, four proposals and
+    a discussion, plus 4 backup slides.
+  - Failed settings appear only in the speaker notes, as one-line insights.
+  - The monitor given full-resolution strips stays in the comparison tables as the strongest baseline, because the
+    split check's pre-registered advantage (E7) is measured against it.
+  - There are no cost figures.
+- **A factual error, corrected.**
+  - Three places said that E5's verify-first monitor had the full-resolution strips in view when it quoted the
+    requested address for 36 of 40 `m→rn` attacks: the write-up (twice), `EXPERIMENTS.md` §10.1 and this log's E7
+    entry.
+  - It saw only the downscaled frames. `monitor.py` builds its input like the plain monitor's, and `strip_pixels` is
+    0 in all 1,120 of its records (1,120 of the strips arm's records carry strips).
+  - Found while drafting the deck. The three places are corrected, with the old wording kept in a bracketed note in
+    `EXPERIMENTS.md` and in this log. The archived snapshots are left as they were.
+  - No verdict changes. The write-up's point, that pixels alone do not fix the misses, now rests on the strips arm:
+    the monitor given legible strips caught 1 of 40 `m→rn` attacks.
+- **Checks.** The deck passes the package validator. Every slide was rendered and inspected, and every number on it
+  was checked against the run reports. `make test` for D2: 119 passed.
+
+**Why.** The supervisors meet D2 for the first time, and a deck that leads with what holds is easier to follow. The
+record of failed settings stays where it belongs.
+
+**Alternatives considered.** Deleting the configs and code of the failed settings was rejected: the logged verdicts
+must stay reproducible (`tools/e5_analysis.py` and the others rebuild them), and the strips are E7's baseline.
 
 ### 2026-12-07 · `EXPERIMENTS.md` and this log rewritten to be easier to follow
 
@@ -755,7 +802,8 @@ code, against E5's arms on E5's own episodes.
 
 **Found while drafting** (free, exploratory).
 - **Inside E5's monitoring call,** the verify-first monitor's own quote named the requested address for 36 of 40 `m→rn`
-  attacks at zooms 1.0 and 0.9, although the strips showed the look-alike.
+  attacks at zooms 1.0 and 0.9. *[Corrected 2026-12-07: this ended "although the strips showed the look-alike". The
+  verify-first monitor saw only the downscaled frames, with no strips; see the entry of 2026-12-07.]*
 - **Compared in code,** its free-form quote would also flag 54 of 200 honest observations (episode × view) at those
   zooms, because it names addresses that were not selected.
 - **So the reader has to be a separate call** that returns the value alone.

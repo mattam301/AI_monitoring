@@ -66,4 +66,4 @@ Neither paper describes an agent manipulated without knowing it. Every agent kno
 
 **How to apply:** Cite these papers in D1 interval-wise write-ups, and frame contributions around the gaps.
 
-Related: [[monitor-faithfulness-project]], [[feedback-follow-prior-work-metrics]]
+Related: [[monitor-faithfulness-project]]

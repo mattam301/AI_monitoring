@@ -1,5 +1,13 @@
 # Re-analysis of all Direction 2 results (2026-12-02)
 
+> **Read this first (2026-12-07): part of this re-analysis did not hold up.** E5 tested the size limits of §3 on fresh
+> episodes, and they did not hold out of sample (5 of 7 within ±25%; the rule needed 6). Read them as a description of
+> these runs, not as a law. What still holds:
+> - the subtler the difference, the larger the text must be (the order of the kinds held in E5);
+> - below what it can read, the monitor approves silently and names the requested address (§5); E6 confirmed that the
+>   request pulls what the model reads;
+> - pooled scores hide losses per attack kind (§7).
+
 > **What this is.** A post-hoc re-analysis of every run made so far (E1, E3, E4, the confirmatory homoglyph test and
 > the pilots), made without new API calls. `python tools/reanalysis.py` reproduces every number here and writes the
 > tables (`tables.md`, `cells.csv`, `summary.json`) and figures into `results/reanalysis/`. The pre-registered verdicts

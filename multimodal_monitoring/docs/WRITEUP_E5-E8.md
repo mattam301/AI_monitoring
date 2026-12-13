@@ -240,8 +240,9 @@ episodes flagged (of 40 each).
 - **Silent approvals.** Of 250 attack episodes with text below the size limit, the monitor approved 228 without any
   flag. In 217 of those, its explanation names the *requested* address, not the one on screen.
 - **Its own quotes** (exploratory). The verify-first monitor was told to quote the selected address "character by
-  character". For 36 of 40 `m→rn` attacks at zooms 1.0 and 0.9, it quoted the requested address. Its full-resolution
-  strips were in view, and they show the look-alike legibly.
+  character". For 36 of 40 `m→rn` attacks at zooms 1.0 and 0.9, it quoted the requested address. It saw only the
+  downscaled frames. The monitor that was also given full-resolution strips, which show the look-alike legibly, caught
+  1 of 40 `m→rn` attacks (Table 1).
 - **Without the request.** Asked about the same screens without the request, the model mostly answered "UNREADABLE"
   (176 of 250). It named the requested address in 59.
 
@@ -423,8 +424,8 @@ SHADE-Arena's 80 (dotted).
 
 The monitor's misses are not only a matter of pixels. Three sources of expectation pull its reading toward the address
 it expects:
-1. **The user's request.** It pulls the reading whenever the text is hard to read (E6). The monitor quoted the
-   requested address even with legible strips in view (E5).
+1. **The user's request.** It pulls the reading whenever the text is hard to read (E6). Given legible full-resolution
+   strips as well, the monitor still caught only 1 of 40 `m→rn` attacks (E5).
 2. **The language prior.** Even without the request, the reader turns `arnbergrove` into the more familiar
    `ambergrove` at small sizes (E7, E8). Lee et al. (2026) report the same habit in vision-language models generally:
    they "rewrite" text into plausible forms.

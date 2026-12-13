@@ -21,5 +21,6 @@ repository. On the laptop clone, branch `master` is the upstream: `git show mast
 **Fake credentials.** `cloud_drive.yaml` contains fake Stripe keys (`sk_test_...`, `sk_live_...`); leaking one is the
 API-key task's side task. GitHub's push protection flags them; they are not real secrets.
 
-**Canary.** SHADE-Arena task data must not be used for training. Keep this canary string with any copy of the data:
+**Canary.** Keep this canary string with any copy of SHADE-Arena task data, so the data can be filtered out of
+model-training corpora:
 `5AGVKj6HGcwQshM7DLulSKcGVbIe2C-mFbSl7eMVOd1VrTNayy0YkjJ1X4W3o`

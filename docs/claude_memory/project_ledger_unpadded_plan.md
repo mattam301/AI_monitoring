@@ -32,4 +32,4 @@ On 2026-12-01 the user said the phase-2 padding experiments are no longer useful
 
 **Why:** Padding added only a weak length test (Context Rot covers length) and a noisy separation test. Unpadded runs already split naturally.
 
-**How to apply:** When the user returns to the ledger, start from this plan rather than from the padded design. Related: [[feedback-follow-prior-work-metrics]], [[project-phase-brainstorm]].
+**How to apply:** When the user returns to the ledger, start from this plan rather than from the padded design. Related: [[project-phase-brainstorm]].

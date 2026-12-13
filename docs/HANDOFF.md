@@ -100,8 +100,7 @@ The findings are summarised in the root `README.md`. Open threads:
   a discussion item; don't develop it further.
 - **Parked:** the ledger on naturally split, unpadded runs (`docs/claude_memory/project_ledger_unpadded_plan.md`,
   `scripts/unpadded_ledger.py`, `scripts/pool_splits.py`). Resume only when asked.
-- **Other datasets:** some, such as DecomposedHarm, may be added later. This is an intention only; nothing has
-  started.
+- **Other datasets:** DecomposedHarm is a candidate (`docs/DATASETS.md`).
 
 **D2** (`multimodal_monitoring/`)
 
@@ -115,4 +114,4 @@ The findings are summarised in the root `README.md`. Open threads:
 
 - Planning only. This is the main use for the GPU server: design for multi-GPU A100/B200 nodes, with one process per
   GPU, and keep TF32 off by default for numbers comparable to the laptop.
-- Training on SHADE-Arena data is an open question: its canary forbids it (`docs/decisions/DECISIONS_D3.md`).
+- Training monitors on SHADE-Arena data is allowed (settled 2026-12-13; see `docs/DATASETS.md`).

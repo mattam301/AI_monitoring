@@ -91,9 +91,8 @@ Phase 1 can reuse Direction 1's trajectories and comparison monitors (Direction 
 
 ## 5. Constraints
 
-- **Training data.** SHADE-Arena data carries a canary: "must not be used for training". W1 step 3 and W2 need a
-  decision from the user and supervisors, or other environments (synthetic tool tasks, other control benchmarks).
-  Evaluation on SHADE-Arena is fine either way.
+- **Training data.** Settled 2026-12-13: training monitors on SHADE-Arena data is allowed. The canary keeps the data
+  out of model-training corpora, and the SHADE-Arena paper fine-tunes a monitor itself, tested on held-out tasks.
 - **Closed models.** Probes, SRFT and steering need weights. On closed flagships only interrogation works; open
   models (`gpt-oss-120b` exposes its full chain of thought) are the white-box stand-ins.
 - **Re-hosting the attacker.** MRT's attacker (`claude-3-5-sonnet-20241022`) may no longer be served. A current model

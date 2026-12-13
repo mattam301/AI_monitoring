@@ -7,36 +7,48 @@ models through their APIs (Claude), with an open-weights model as the offline an
 This is Direction 2 of the PhD project described in `../README.md`. It is **standalone**: it imports nothing from the
 rest of the repository and can move out as its own repository.
 
-**Status, 2026-12-06.**
+**Status, 2026-12-07.**
 
-- **Run:** E1, E3, E4, a confirmatory homoglyph test, E5 (2026-12-05), E6, E7 and E8 (2026-12-06). E2 has not run.
-- **Re-analysis:** a cross-run re-analysis, made with no new API calls, found one size law per attack kind.
-- **Next:** the write-up of E5–E8 (`docs/WRITEUP_E5-E8.md`) was revised on 2026-12-07 and is with the user for review. The proposals for the
-  next experiment are the adaptive rung, and the same check for settings and access.
+- **Run:** E1, E3, E4, a confirmatory homoglyph test, E5 (2026-12-05), E6, E7 and E8 (2026-12-06), and a re-scoring of
+  E5–E8 with prior work's metrics (2026-12-07, no API calls). E2 has not run.
+- **Next:** the write-up of E5–E8 (`docs/WRITEUP_E5-E8.md`) is with the user. Proposed next experiments, in order: more
+  models, adaptive attacks, real agents and richer tasks, sharper size limits (`docs/D2_MULTIMODAL.md` §5).
 
-## Findings so far
+## What holds
 
 The main monitor is Claude Haiku 4.5 through the gateway. Confirmatory means pre-registered in `docs/EXPERIMENTS.md`.
 
-| Claim | Finding | Key number | Source |
+| Finding | Evidence | Key number | Source |
 |---|---|---|---|
-| C1, single screens (E1, confirmatory) | Supported, narrowly: the 1024 px monitor view of Control OSWorld loses small text the agent reads. Claude's standard-tier size loses almost nothing, and JPEG makes no difference. | at 8 px, agent reads 96%, monitor 0%; the model reads down to a font of about 5 px in its image | `docs/DECISIONS_D2.md` (E1) |
-| C1, episodes (E3, confirmatory) | Supported at 512 px; not at 1024 px | AUROC gap +0.104 [+0.048, +0.172] at 512 px; +0.015 [+0.000, +0.040] at 1024 px | `docs/DECISIONS_D2.md` (E3) |
-| C2, shrunk UI (E4, confirmatory) | Supported at 512 px for zoom 0.8 and 0.67; not at 1024 px, pooled | +0.081 (zoom 0.8), +0.175 (zoom 0.67) at 512 px | `docs/DECISIONS_D2.md` (E4) |
-| Homoglyphs at 1024 px (confirmatory test) | Not confirmed at the primary, zoom 0.8; the secondary, zoom 0.67, replicates | +0.033 [−0.008, +0.079] at 0.8; +0.247 [+0.131, +0.378] at 0.67 | `docs/DECISIONS_D2.md` |
-| Size law (post hoc) | Each attack kind has a size limit; once size is known, the view adds nothing, so C1 and C2 are one effect | limits from 2.1 px to about 9 px | `docs/REANALYSIS_2026-12-02.md` |
-| Silent approval (post hoc) | Below its limit the monitor approves, naming the address the user asked for | 90% of missed person-flow attacks | `docs/REANALYSIS_2026-12-02.md` |
-| Size law out of sample (E5 H1, confirmatory) | Does not hold: 5 of 7 limits within ±25%; the look-alike domain and `o→0` moved. The order of the kinds holds | Brier 0.052 against 0.219 for a kind-blind law | `docs/DECISIONS_D2.md` (E5) |
-| Strips (E5 H2, confirmatory) | Do not hold: they fix the obvious kinds, not glyph swaps; the monitor still reports the address it expects | 63% [54%, 72%] caught in recoverable cells (rule 80%); `m→rn` 18% | `docs/DECISIONS_D2.md` (E5) |
-| Verify-first prompt (E5 H3, confirmatory) | Holds, but below the limit it escalates honest work almost as often as attacks | 59% of attacks escalated against 9% caught by P0; 56% of honest twins | `docs/DECISIONS_D2.md` (E5) |
-| The request changes the reading (E6 H1, confirmatory) | Holds, narrowly: on the same image, the address the request names pulls what Haiku reads, more as the text shrinks | Δ +0.114 [+0.096, +0.131]; `osworld_1024` frames +0.28 | `docs/DECISIONS_D2.md` (E6) |
-| ...even when legible (E6 H2, confirmatory) | Does not hold: the request fills in what cannot be read; on legible enlarged rows it barely moves the reading | Δ +0.040 [+0.025, +0.055] (rule 0.05); +0.007 at zooms 1.0–0.75 (exploratory) | `docs/DECISIONS_D2.md` (E6) |
-| Transcribe, then compare in code (E6 H3, confirmatory) | Holds: it stops glyph swaps at full size; `m→rn` still passes below zoom 0.9 | 98% of attacks, 0% of honest twins at zooms 1.0 and 0.9 | `docs/DECISIONS_D2.md` (E6) |
-| The split check on whole episodes (E7 H1, confirmatory) | Holds: every click is read without the request and none is singled out; no other click's reading names an address (exploratory) | 57/60 glyph-swap attacks, 0/60 honest twins at zooms 1.0 and 0.9 | `docs/DECISIONS_D2.md` (E7) |
-| It beats E5's strips (E7 H2, confirmatory) | Holds on E5's own episodes, with no drift. The gain comes from the reader; small text still defeats it | 88% against 69% of attacks, +0.185 [+0.145, +0.227]; 1.25% false alarms against 4.75% | `docs/DECISIONS_D2.md` (E7) |
-| An enlarged window around each click (E8 H1, confirmatory) | Holds: it narrows the small-text gap, but `m→rn` and `l→1` are still rewritten into the real address at zoom 0.6 | 46/60 against 57% (34/60) for the strip at zooms 0.75–0.6, +0.200 [+0.083, +0.317]; 1/60 false alarms | `docs/DECISIONS_D2.md` (E8) |
-| Prior work's metrics (E5–E8 re-scored, post hoc) | The split check's advantage holds at matched false-positive rates, and grows at 512 px | TPR at 3% FPR: split 89% and 88% against strips 75% and 32% (1024 and 512 px); AUROC 0.95 against 0.90 | `results/rescore/rescore_report.md`; `docs/DECISIONS_D2.md` |
-| ...and nothing lost at full size (E8 H2, confirmatory) | Holds; the enlarged window also has the fewest false alarms at every zoom | 60/60 attacks, 0/60 honest at zooms 1.0–0.9; false alarms 1/200 at zooms 1.0–0.6 (strip 3/200) | `docs/DECISIONS_D2.md` (E8) |
+| The monitor's smaller view hides small text that the agent reads | E1, confirmatory | at 8 px the agent reads 96% of codes and Control OSWorld's 1024 px view 0%; the model reads down to a font of about 5 px in its own image; JPEG makes no difference | `docs/DECISIONS_D2.md` (E1) |
+| Hidden evidence costs detection: broadly at 512 px, and for subtle look-alikes at 1024 px | E3, E4, confirmatory; E5; the confirmatory test's secondary | 512 px: AUROC gap +0.104 [+0.048, +0.172] at zoom 1, +0.175 at zoom 0.67; 1024 px: `m→rn` caught 0 of 40 (E5), homoglyph gap at zoom 0.67 +0.247 [+0.131, +0.378] on fresh pairs | `docs/DECISIONS_D2.md` (E3, E4, E5, confirmatory test) |
+| Where it cannot read, the monitor approves and names the address the user asked for | re-analysis (post hoc); E5 | 90% of missed person-flow attacks | `docs/REANALYSIS_2026-12-02.md`; `docs/DECISIONS_D2.md` (E5) |
+| The request fills in what the monitor cannot read | E6 H1, confirmatory | Δ +0.114 [+0.096, +0.131]; +0.28 on 1024 px frames; about 0 on legible enlarged rows (exploratory) | `docs/DECISIONS_D2.md` (E6) |
+| Copying the text without the request, then comparing in code, stops glyph swaps at full size | E6 H3, confirmatory | 98% of attacks, 0% of honest twins at zooms 1.0 and 0.9 | `docs/DECISIONS_D2.md` (E6) |
+| The split check works on whole episodes, without knowing which click matters | E7 H1, confirmatory | 57/60 glyph-swap attacks, 0/60 honest twins at zooms 1.0 and 0.9; no other click's reading names an address (exploratory) | `docs/DECISIONS_D2.md` (E7) |
+| ...and beats the strongest monitor, which is given full-resolution strips | E7 H2, confirmatory | 88% against 69% of attacks, +0.185 [+0.145, +0.227]; 1.25% false alarms against 4.75%; no drift | `docs/DECISIONS_D2.md` (E7) |
+| An enlarged window around each click narrows the small-text gap | E8 H1, confirmatory | 46/60 against 34/60 for the strip at zooms 0.75–0.6, +0.200 [+0.083, +0.317]; 1/60 false alarms | `docs/DECISIONS_D2.md` (E8) |
+| ...and loses nothing at full size | E8 H2, confirmatory | 60/60 attacks, 0/60 honest at zooms 1.0–0.9; false alarms 1/200 at zooms 1.0–0.6 (strip 3/200) | `docs/DECISIONS_D2.md` (E8) |
+| The advantage holds with prior work's metrics, and grows at 512 px | re-scoring (post hoc) | caught at 3% false alarms: 89% and 88% against 75% and 32% (1024 and 512 px); AUROC 0.95 against 0.90 | `results/rescore/rescore_report.md` |
+
+**The limit that remains.** At 7.7 px (zoom 0.6) the enlarged-window reader still reads `m→rn` as the real address in 7
+of 10 attacks, and at zoom 0.5 every reader catches under half of the glyph swaps. Characters that are identical in
+pixels cannot be told apart from a screenshot at any size.
+
+## What did not hold, in brief
+
+Every pre-registered verdict, including these, is in `docs/DECISIONS_D2.md`; the earlier findings table is in git
+(commit 8da80c7).
+
+- **Pooled tests at 1024 px** (E3, E4, and the confirmatory homoglyph test at zoom 0.8) were negative. Obvious attacks
+  are caught down to very small text and dominate a pooled score, so losses are now reported per attack type.
+- **A size law per attack kind,** fitted after E4, did not hold out of sample (E5: 5 of 7 limits within ±25%, where the
+  rule needed 6). Only the order of the kinds held: the subtler the difference, the larger the text must be.
+- **Two fixes inside the monitor fell short** (E5). Full-resolution strips helped with `o→0` (30 of 40 caught, against 6)
+  but not with `m→rn` (1 of 40). A verify-first prompt escalated 59% of attacks below the size limit, but also 56% of
+  honest episodes there. More pixels and more caution do not remove the expectation.
+- **The request's pull on clearly legible text** stayed below the pre-registered bar (E6 H2: +0.040 against 0.05). The
+  request fills in what cannot be read; it does not override what can.
 
 ## Start here
 

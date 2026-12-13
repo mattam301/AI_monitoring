@@ -19,9 +19,9 @@ Format: `YYYY-MM-DD · who · decision · why · alternatives considered`
 
 ## Open questions
 
-- [open] May SHADE-Arena tasks or transcripts (including MRT) be used to *train* monitors, probes or attackers? The
-  SHADE-Arena canary says the data "must not be used for training". This blocks W1 step 3 and W2 on that data; other
-  environments are the alternative. (user, with the supervisors)
+- [settled 2026-12-13, user] May SHADE-Arena tasks or transcripts (including MRT) be used to *train* monitors,
+  probes or attackers? Yes. The canary keeps the data out of model-training corpora; the SHADE-Arena paper fine-tunes
+  a monitor on some tasks and tests on held-out ones.
 - [open] Are fresh agent runs in SHADE-Arena's environments in scope? They remove the "presented history" caveat of
   interrogating a current model about an old model's episode. (user)
 - [open] Phase 1 API budget and models. (user)
