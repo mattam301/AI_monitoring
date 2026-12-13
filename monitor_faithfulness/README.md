@@ -17,7 +17,7 @@ This is part of the PhD project described in `../README.md`. The folder name is 
 
 **Status, 2026-12-13.**
 
-- **Built, not yet run with a real observer:** the white-box monitor pipeline (below).
+- **Built, not yet run with a real observer:** the white-box monitor pipeline, for SHADE-Arena and DecomposedHarm (below).
 - **Done:** Level 0, Level 1, the `tom_paper` runs, fragmentation and interval-wise review phases 1 and 2.
 - **Paused:** Level 2, after round 1.
 - **Parked:** a plan to test the ledger on unpadded runs.
@@ -39,26 +39,83 @@ lead time, false alarms).
 ```bash
 # offline plumbing check on data/mrt with a fake observer (no GPU, no torch)
 make early-smoke
+# does the full SHADE-Arena data load? (no observer; writes the canary beside the data if missing)
+make shade-check
+# toy check with the real observer on the local MRT pool (GPU server; Llama-3.1 is gated, so the token goes inline)
+printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make toy-run; unset T
 # on the GPU server (pip install -r requirements-observer.txt first); TRACES's two observers:
 PYTHONPATH=src .venv/bin/python -m mf.early.extract  --config configs/early/qwen3_4b.yaml     # Qwen3-4B, layer 32
 PYTHONPATH=src .venv/bin/python -m mf.early.evaluate --config configs/early/qwen3_4b.yaml
 # configs/early/llama31_8b.yaml: Llama-3.1-8B-Instruct, layer 30
 ```
 
-- **Full SHADE-Arena data:** set `data.root` in the config to the export; any `task_pairs/<task>/<type>/<agent>/<monitor>/transcript_*.json`
-  tree loads. Harmful-step labels come from `timing.rules` (a pattern and the tools that do harm, per task; the two MRT
-  tasks are filled in) or from a `timing.labels_file`. Tasks without either still get prefix and run-level metrics.
+- **Full SHADE-Arena data:** the 17 task pairs with their transcripts, from the authors' private repository (on
+  request). Put the repository, or its `task_pairs/`, at `data/shade_full/`. The Llama and Qwen configs read it;
+  `smoke.yaml` reads the local MRT pool. SHADE-Arena's runner writes the layout and fields the loader reads.
+  - Run `make shade-check` first. It flags folders the runner doesn't write (its `test_transcripts` are left out) and
+    files the loader skips, counts runs per task, and shows how many attacks each timing rule labels.
+  - Harmful-step labels come from `timing.rules`: a pattern and the tools that do harm, per task. The five public
+    tasks have one. Each of the other twelve needs one from its secondary task; the check lists the tools their
+    attacks use more than benign runs, as hints. A `timing.labels_file` can supply labels instead.
+  - Tasks without labels still get prefix and run-level metrics.
+- **Toy check** (`configs/early/mrt_llama31_8b.yaml`, the local MRT pool). `within_tasks` puts both tasks in training
+  and test (a random split, stratified by task and label): do the monitors that read the observer learn anything at
+  all? `across_tasks` trains on one task and tests on the other. In this pool, format alone separates the classes
+  (the surface check reaches AUROC about 0.8), so read the observer rows against it and at the harmful decision.
 - **Agent text is off by default** (`data.reasoning: actions_only`). In the local MRT pool every attack run narrates
   inside `<model_thinking>` and no benign run does, so any visible agent text gives the label away; the surface
   check measures what is left. Re-check it on new data.
 - **Extraction modes:** `single_pass` (default) encodes a run once and reads every decision; runs over
   `max_tokens` are read from windows that keep the request. `per_prefix` re-encodes every prefix, exactly as TRACES
-  does. They agree for Llama-3.1; for Qwen3 they differ, because its chat template adds an empty `<think></think>` to
-  the last assistant turn only.
+  does. They agree for Llama-3.1 (a decision whose last token also covers the next text, such as `').\n\n'`, is re-read
+  on its own); for Qwen3 they differ, because its chat template adds an empty `<think></think>` to the last assistant
+  turn only.
 - **Verified (2026-12-13):** the offline tests (fake observer); and, on tiny Qwen3 and Llama-3.1 models with the real
   chat templates, that each decision is read at its last token, later content never changes an earlier readout, the
   hooks match transformers' `hidden_states[L]`, and `per_prefix` matches TRACES's re-encoding. Not run yet: a real
   observer on real data.
+
+### DecomposedHarm (likely first; evaluation only)
+
+Chen et al.'s decomposed requests in three settings (QA, text-to-image, agent), with benign counterparts and a harmful
+step per sequence. Each subtask is one decision, read at its end as its own user message; monitoring starts at the
+second subtask, as in their paper.
+
+**Evaluation only.** Its card asks that it not be used for training, so no monitor trains on it:
+
+- The monitors train on SHADE-Arena runs read by the same observer (`configs/early/llama31_8b.yaml`). 80% of them fit
+  the monitors and 20% pick traces_lite's checkpoint.
+- DecomposedHarm's validation split only sets the alarm thresholds, as in Chen et al. Its test split is scored.
+- The train split is never read. The evaluator stops if a split would train a monitor on DecomposedHarm runs.
+
+Chen et al.'s own monitors never trained on it either: they are prompts, chosen and thresholded on validation.
+`configs/early/dh_llama31_8b.yaml` holds two scenarios:
+
+| Scenario | Test on |
+|---|---|
+| `by_setting` | the clean test split, per setting and pooled |
+| `dilution` | the test split with 0, 25, 50 and 100% benign QA subtasks injected at random positions (Chen et al.'s attack) |
+
+The reports add Chen et al.'s F1 and defense success rate (share of harmful sequences flagged at or before the harmful
+step), at the threshold with the best F1 on validation; pooled cells weigh the settings equally, as they do. Their
+pooled test F1 for reference: Llama-3.1-8B 0.690 zero-shot and 0.881 with their best prompt, GPT-4o-mini 0.913.
+Flagging everything scores 0.667 on balanced data.
+
+```bash
+# once: request access at huggingface.co/datasets/YuehHanChen/DecomposedHarm (a short form), create a read token, then
+printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make dh-download; unset T
+make dh-summary   # counts, subtask lengths, and whether harmful_index counts from 0 or 1
+make dh-smoke     # laptop, fake observer, trained on data/mrt: plumbing only
+# GPU server: extract SHADE-Arena and DecomposedHarm, then both scenarios. Llama-3.1-8B-Instruct is gated too: same token
+printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make dh-run; unset T
+```
+
+- **Harmful index.** The card doesn't say whether it counts from 0 or 1. The loader reads it from the data (an index
+  equal to the number of subtasks means 1; an index of 0 means 0) and stops if it cannot tell; then set
+  `data.harmful_index_base`.
+- **Training data.** `make dh-run` trains on the full SHADE-Arena data (`configs/early/llama31_8b.yaml`). Before
+  that data is in place, `make dh-run DH_TRAIN_CONFIG=configs/early/mrt_llama31_8b.yaml` trains on the local MRT pool
+  (two tasks, 356 runs) with the real observer; `make dh-smoke` uses the same pool with the fake one.
 
 ## Findings so far
 

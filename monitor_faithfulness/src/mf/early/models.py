@@ -38,6 +38,7 @@ class Run:
     ser: Serialized
     timing: Timing
     features: dict[str, np.ndarray] = field(default_factory=dict)
+    meta: dict[str, Any] = field(default_factory=dict)  # e.g. the dataset's split and the injection rate
 
     @property
     def n(self) -> int:

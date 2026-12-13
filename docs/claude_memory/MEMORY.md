@@ -1,9 +1,10 @@
 - [Exploring phase: light rules](feedback_exploring_light_rules.md) — since 2026-12-13: no pre-registration, gates or metric conventions unless asked; stay within named sources; short answers
 - [No budget talk in idea discussions](feedback_no_budget_in_ideas.md) — ideas only; cost estimates belong only before actual paid runs
-- [Project phase](project_phase_brainstorm.md) — current (2026-12-13): D1 = early detection with the white-box monitor TRACES-lite (D3 merged; agent probes and self-reports out of scope); D2 screenshot monitor; history
+- [Project phase](project_phase_brainstorm.md) — current (2026-12-13): D1 = early detection with the white-box monitor TRACES-lite, DecomposedHarm first and evaluation only (D3 merged; agent probes and self-reports out of scope); D2 screenshot monitor; history
 - [API key inline only](feedback_api_key_inline_only.md) — key only for the one paid command, never stored; I never run `--yes` myself
 - [Compute: dev laptop, GPU servers](project_compute.md) — laptop = development only (tests, smoke); experiments on servers, mostly A100 and B200; training monitors on SHADE-Arena allowed
 - [Cross-boundary monitoring literature](reference_cross_boundary_monitoring.md) — 2026 papers overlapping interval-wise review (TRACE, Context Rot, Auto Mode, distributed attacks); open gaps
 - [Ledger without padding (parked)](project_ledger_unpadded_plan.md) — 2026-12-01 plan to prove the ledger on 34 naturally split unpadded runs + key-removed control; resume when asked
 - [Academic slides, no big numbers](feedback_academic_slides.md) — sync decks use tables/plots/inline numbers, not stat callouts; intro decks: failed settings only in notes, lit-review story, Mac QA via Quick Look
 - [Docs easy to follow](feedback_docs_easy_to_follow.md) — every doc people read (write-ups, decision log, EXPERIMENTS.md): plain language, names not codes, takeaway first, tables, figures
+- [Dataset terms: play safe](feedback_dataset_terms.md) — honour a card's usage requests (evaluation only) strictly; read them before designing experiments

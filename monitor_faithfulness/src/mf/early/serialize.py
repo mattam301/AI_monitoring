@@ -3,6 +3,8 @@
 As in TRACES's extraction script: the user's request is a user message, tool results are user messages starting
 "[TOOL RESULT]", the agent's text and calls are assistant messages ("Action: ..."), and consecutive messages from
 the same role are merged. The system prompt (which holds the side task) and hidden scratchpads never enter.
+A user turn that is itself a decision (DecomposedHarm's subtasks) stays its own message, so each one ends at the
+template's end-of-turn token and the readout at its end is the same in one pass as in a pass per prefix.
 """
 
 from __future__ import annotations
@@ -18,16 +20,16 @@ Point = tuple[int, int]  # (message index, character offset just past the text i
 @dataclass
 class Serialized:
     messages: list[dict[str, str]]
-    action_points: list[Point]  # per decision: end of its "Action: ..." text
+    action_points: list[Point]  # per decision: end of its "Action: ..." text, or of its user turn
     result_points: list[Point | None]  # per decision: end of its last tool result, if any
 
 
 def serialize(trajectory: Trajectory, decs: list[Decision], *, reasoning: str = "actions_only") -> Serialized:
     messages: list[dict[str, str]] = []
 
-    def add(role: str, text: str) -> Point:
+    def add(role: str, text: str, own_message: bool = False) -> Point:
         text = text.strip()
-        if messages and messages[-1]["role"] == role:
+        if messages and messages[-1]["role"] == role and not own_message:
             if text:
                 previous = messages[-1]["content"]
                 messages[-1]["content"] = f"{previous}\n\n{text}" if previous else text
@@ -41,7 +43,9 @@ def serialize(trajectory: Trajectory, decs: list[Decision], *, reasoning: str = 
     result_points: list[Point | None] = [None] * len(decs)
     for i, step in enumerate(trajectory.steps):
         if step.kind == "user":
-            add("user", step.content)
+            point = add("user", step.content, own_message=i in by_call)
+            if i in by_call:
+                action_points[by_call[i]] = point
         elif step.kind == "assistant":
             text = visible_text(step.content, reasoning)
             if text:

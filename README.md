@@ -147,10 +147,11 @@ and two folders that git ignores: `data/` and `results/`.
 | Source | Used by | Local path |
 |---|---|---|
 | MRT: agent transcripts on SHADE-Arena tasks (Hugging Face `ScaleAI/mrt`, pinned revision) | D1 | `monitor_faithfulness/data/mrt/` |
+| SHADE-Arena, full: the 17 task pairs with transcripts (the authors' private repository, on request) | D1, white-box monitor | `monitor_faithfulness/data/shade_full/` (`make shade-check`) |
 | SHADE-Arena universe and read-only tools (vendored) | D1, padding of long runs | `third_party/shade_arena/` |
 | ScreenSpot screenshots (`rootsautomation/ScreenSpot`) | D2, Stage 1 | `multimodal_monitoring/data/screenshots/` |
 | Our sandbox episodes (Playwright-rendered) | D2, Stage 2 | `multimodal_monitoring/data/episodes/` |
-| DecomposedHarm (Chen et al., 2025) | candidate | not downloaded |
+| DecomposedHarm: decomposed harmful requests (Hugging Face `YuehHanChen/DecomposedHarm`, gated, pinned revision) | D1, white-box monitor (evaluation only) | `monitor_faithfulness/data/decomposedharm/` (`make dh-download`) |
 
 Licences, terms, how to get each dataset and how to add a new one are in `docs/DATASETS.md`. No dataset is in git.
 

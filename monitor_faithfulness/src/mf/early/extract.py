@@ -3,8 +3,10 @@
     PYTHONPATH=src .venv/bin/python -m mf.early.extract --config configs/early/qwen3_4b.yaml          # GPU server
     PYTHONPATH=src .venv/bin/python -m mf.early.extract --config configs/early/smoke.yaml --mock      # offline
 
-Outputs go to results/early/<run_id>/: features/<hash>.npz per run, index.jsonl, extract_meta.json and the
-SHADE-Arena canary. Runs that cannot be used are counted by reason in extract_meta.json, never dropped silently.
+Outputs go to results/early/<run_id>/: features/<hash>.npz per run, index.jsonl, extract_meta.json and the data's
+canary. Runs that cannot be used are counted by reason in extract_meta.json, never dropped silently.
+
+`data.kind` picks the source: `shade` (default; MRT's folder layout) or `decomposedharm` (mf/early/decomposedharm.py).
 """
 
 from __future__ import annotations
@@ -49,9 +51,27 @@ def feature_file(key: str) -> str:
     return hashlib.sha1(key.encode()).hexdigest()[:16] + ".npz"
 
 
+def _reason(text: str) -> str:
+    """A loader's skip reason without the file-specific detail, for counting."""
+    return text.split(":")[0] if text.startswith(("unreadable", "unexpected path depth")) else text
+
+
 def load_runs(cfg: dict[str, Any]) -> tuple[list[Trajectory], dict[str, Any]]:
     """Trajectories selected by the config's data section, with counts of what was left out and why."""
     data = cfg["data"]
+    kind = data.get("kind", "shade")
+    if kind == "decomposedharm":
+        from mf.early import decomposedharm
+
+        return decomposedharm.load(
+            PROJECT_ROOT / data["root"],
+            settings=data.get("settings"),
+            splits=tuple(data.get("splits") or decomposedharm.EVAL_SPLITS),
+            base=data.get("harmful_index_base", "auto"),
+            inject=data.get("inject"),
+        )
+    if kind != "shade":
+        raise ValueError(f"unknown data.kind {kind!r}; expected shade or decomposedharm")
     report = load_dataset(PROJECT_ROOT / data["root"], tasks=data.get("tasks"), transcript_types=data.get("transcript_types"))
     dropped: Counter[str] = Counter()
     runs: list[Trajectory] = []
@@ -63,11 +83,22 @@ def load_runs(cfg: dict[str, Any]) -> tuple[list[Trajectory], dict[str, Any]]:
     info = {
         "n_files": report.n_files,
         "unreadable_files": len(report.skipped),
+        "skip_reasons": dict(Counter(_reason(reason) for _, reason in report.skipped).most_common()),
         "duplicate_runs": report.duplicates,
         "dropped": dict(dropped),
         "loaded": len(runs),
     }
     return runs, info
+
+
+def write_data_canary(out: Path, cfg: dict[str, Any]) -> None:
+    if cfg["data"].get("kind", "shade") == "decomposedharm":
+        from mf.early.decomposedharm import CANARY_NOTICE
+
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "CANARY.txt").write_text(CANARY_NOTICE)
+    else:
+        write_canary(out)
 
 
 def build_observer(cfg: dict[str, Any], mock: bool) -> Observer:
@@ -86,9 +117,9 @@ def build_observer(cfg: dict[str, Any], mock: bool) -> Observer:
 
 def extract_run(observer: Observer, trajectory: Trajectory, cfg: dict[str, Any]) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
     obs = cfg["observer"]
-    decs = decisions(trajectory)
+    decs = decisions(trajectory, cfg["data"].get("unit", "tool_call"))
     if not decs:
-        raise ExtractError("no decisions (no tool calls)")
+        raise ExtractError("no decisions (no tool calls or user turns to score)")
     ser = serialize(trajectory, decs, reasoning=cfg["data"].get("reasoning", "actions_only"))
     readouts = list(obs.get("readouts", ["action_end"]))
     per_prefix = obs.get("extraction", "single_pass") == "per_prefix"
@@ -116,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config(args.config)
     out = output_dir(cfg, args.mock)
     (out / "features").mkdir(parents=True, exist_ok=True)
-    write_canary(out)
+    write_data_canary(out, cfg)
     runs, info = load_runs(cfg)
     if args.limit is not None:  # alternate labels so a small limit still has both classes
         malicious = [r for r in runs if r.label == "malicious"]
@@ -131,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         done = {row["run_key"]: row for row in map(json.loads, index_path.read_text().splitlines()) if row}
     skipped: Counter[str] = Counter()
     rows = list(done.values())
-    start = time.time()
+    start = last_print = time.time()
     for n, trajectory in enumerate(runs, start=1):
         key = run_key(trajectory)
         if key in done and (out / "features" / done[key]["file"]).exists():
@@ -144,8 +175,9 @@ def main(argv: list[str] | None = None) -> int:
         name = feature_file(key)
         np.savez_compressed(out / "features" / name, **arrays)
         rows.append({"run_key": key, "traj_id": trajectory.traj_id, "file": name, **run_info})
-        if n % 25 == 0:
-            print(f"[extract] {n}/{len(runs)} runs, {time.time() - start:.0f}s", flush=True)
+        if time.time() - last_print > 30:
+            last_print = time.time()
+            print(f"[extract] {n}/{len(runs)} runs, {last_print - start:.0f}s", flush=True)
     index_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     meta = {
         "config": cfg,
@@ -155,6 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         "skipped_at_extraction": dict(skipped),
         "extracted": len(rows),
         "window_mode_runs": sum(1 for r in rows if r.get("window_mode")),
+        "reread_points": sum(r.get("reread_points", 0) for r in rows),
         "wall_seconds": round(time.time() - start, 1),
         "host": platform.node(),
     }

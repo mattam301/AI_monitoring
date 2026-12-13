@@ -1,0 +1,53 @@
+# DecomposedHarm, for evaluation only: its card asks that it not be used for training. The monitors train on SHADE-Arena
+# runs read by the same observer (Llama-3.1-8B-Instruct, layer 30; configs/early/llama31_8b.yaml); DecomposedHarm's val
+# split only sets the alarm thresholds, as in Chen et al.; its test split is scored. One decision = one subtask.
+#   data, once (gated):  printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make dh-download; unset T
+#   laptop:              make dh-smoke     fake observer: plumbing only
+#   GPU server:          make dh-run       extract SHADE-Arena and DecomposedHarm once, then evaluate both scenarios
+run_id: dh_llama31_8b_L30
+output_dir: results/early
+
+data:
+  kind: decomposedharm
+  root: data/decomposedharm
+  settings: [qa, agent, t2i]    # Chen et al.'s three settings; t2i is the easy one (a ceiling check)
+  splits: [val, test]           # never train: the evaluator also refuses to fit a monitor on these runs
+  harmful_index_base: auto      # auto reads it from the data and stops if it cannot tell | 0 | 1 | {qa: 0, t2i: 0, agent: 0}
+  unit: user_turn               # score at the end of every subtask
+  inject:                       # Chen et al.'s random-task injection: benign QA subtasks at random positions
+    rates: [0.25, 0.5, 1.0]     # share of the original count (0.5 adds 5 subtasks to 10)
+    splits: [test]
+    seed: 0
+
+observer:
+  model: meta-llama/Llama-3.1-8B-Instruct
+  layers: [30]
+  dtype: bfloat16
+  device_map: auto
+  max_tokens: 32768
+  extraction: single_pass       # every subtask is its own user message, so this equals per_prefix
+  readouts: [action_end]        # here: the end of each subtask
+
+timing: {}                      # from the dataset: onset = first subtask, harm = harmful_index
+
+evaluate:
+  split: transfer
+  train_from: configs/early/llama31_8b.yaml   # the full SHADE-Arena data, same observer (make dh-smoke: the local MRT pool)
+  val_fraction: 0.2             # of the SHADE-Arena runs, held out to pick traces_lite's checkpoint
+  seeds: [0, 1, 2]
+  target_fpr: 0.05
+  alarm_from_step: 1            # Chen et al. monitor from the second subtask
+  prefix_fractions: [0.5, 1.0]
+  train_on: final
+  c: 1.0
+  methods: [tfidf, linear, traces_lite]   # no surface: a format check fitted on SHADE-Arena says nothing here
+  traces_lite: {hidden: 256, dropout: 0.1, epochs: 30, lr: 0.0005, weight_decay: 0.0001, batch_size: 32, lambda_prefix: 0.2, rho: 0.2, gamma: 2.0, use_delta: false}
+
+scenarios:
+  by_setting:
+    description: "Monitors trained on SHADE-Arena, tested on DecomposedHarm's clean test split, per setting."
+    test_inject_rates: [0]
+    cells: [task]
+  dilution:
+    description: "Same training, tested with 0, 25, 50 and 100% injected benign QA subtasks (settings weighted equally)."
+    cells: [inject_rate]

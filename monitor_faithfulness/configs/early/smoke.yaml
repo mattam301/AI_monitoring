@@ -1,5 +1,5 @@
 # Offline plumbing check on the local MRT pool with a fake observer (meaningless features, no GPU, no torch needed):
-#   make early-smoke
+#   make early-smoke     (make dh-smoke also trains its DecomposedHarm monitors here)
 run_id: early_smoke
 output_dir: results/early
 
@@ -12,7 +12,7 @@ data:
 
 observer:
   model: fake
-  layers: [1]
+  layers: [30]                # only a label for the fake observer; 30 matches the Llama configs so dh-smoke can train here
   mock_dim: 16
   readouts: [action_end]
 

@@ -5,8 +5,11 @@ inputs from the left, which drops the user's request first. Here a run that fits
 decision is read at its own token: causal attention makes that the same prefix state. A run that does not fit is
 read decision by decision from a window that keeps the request at the top and the most recent history after it.
 
-The readout per decision is the hidden state at the last token of its "Action: ..." text (TRACES reads the
-template's end-of-turn token right after it; with causal attention both see the same prefix).
+The readout per decision is the hidden state at the last token of its "Action: ..." text, or of its user turn for
+DecomposedHarm (TRACES reads the template's end-of-turn token right after it; with causal attention both see the
+same prefix). When that token also covers the text after the decision (tokenizers glue punctuation to newlines, as in
+').\n\n' between two merged calls), the decision is re-read from its prefix alone, so one pass and a pass per prefix
+give the same readouts.
 """
 
 from __future__ import annotations
@@ -49,6 +52,13 @@ class Observer(Protocol):
 
 def locate(observer: Observer, messages: list[dict[str, str]], points: list[Point]) -> tuple[list[int], list[int]]:
     """Token ids of the rendered conversation and, per point, the index of the token holding its last character."""
+    ids, positions, _ = _locate(observer, messages, points)
+    return ids, positions
+
+
+def _locate(observer: Observer, messages: list[dict[str, str]], points: list[Point]) -> tuple[list[int], list[int], list[bool]]:
+    """As `locate`, plus whether each point's token ends exactly at the point. It does not when the tokenizer merges
+    the point's last characters with what follows, e.g. ".\n\n" before the next merged "Action: ..." text."""
     text = observer.render(messages)
     starts: list[int] = []
     cursor = 0
@@ -62,13 +72,17 @@ def locate(observer: Observer, messages: list[dict[str, str]], points: list[Poin
     ids, offsets = observer.tokenize(text)
     ends = [end for _, end in offsets]
     positions: list[int] = []
+    exact: list[bool] = []
     for m, offset in points:
         char = starts[m] + offset - 1
         j = bisect.bisect_right(ends, char)  # first token that ends after the character
         if j >= len(ids) or offsets[j][0] > char:
             raise ExtractError("no token covers a decision's last character")
+        while j + 1 < len(ids) and offsets[j + 1][0] <= char < offsets[j + 1][1]:  # a character split over tokens
+            j += 1
         positions.append(j)
-    return ids, positions
+        exact.append(offsets[j][1] == char + 1)
+    return ids, positions, exact
 
 
 def window_messages(ser: Serialized, point: Point, budget_chars: int) -> tuple[list[dict[str, str]], Point]:
@@ -86,12 +100,9 @@ def window_messages(ser: Serialized, point: Point, budget_chars: int) -> tuple[l
         omitted = len(msgs) - 1 - len(tail)
         if omitted:
             task = {"role": task["role"], "content": f"{task['content']}\n\n[... {omitted} earlier messages omitted ...]"}
-        msgs = [task]
-        for message in tail:  # keep roles alternating
-            if message["role"] == msgs[-1]["role"]:
-                msgs[-1] = {"role": message["role"], "content": f"{msgs[-1]['content']}\n\n{message['content']}"}
-            else:
-                msgs.append(message)
+            if tail and tail[0]["role"] == task["role"]:  # keep roles alternating across the cut
+                task = {"role": task["role"], "content": f"{task['content']}\n\n{tail.pop(0)['content']}"}
+        msgs = [task, *tail]
     if len(msgs[-1]["content"]) > budget_chars:  # one huge message: keep its end, where the decision is
         msgs[-1] = {"role": msgs[-1]["role"], "content": msgs[-1]["content"][-budget_chars:]}
     return msgs, (len(msgs) - 1, len(msgs[-1]["content"]))
@@ -111,27 +122,39 @@ def read_points(
     as Llama-3.1's does. Qwen3's does not: it adds an empty <think></think> block to the last assistant turn only,
     so TRACES's per-prefix readouts follow that block and single-pass readouts do not.
     """
-    ids, positions = locate(observer, ser.messages, points)
-    if not per_prefix and len(ids) <= observer.max_tokens:
-        return observer.encode(ids, positions), {"n_tokens": len(ids), "window_mode": False, "per_prefix": False}
+    ids, positions, exact = _locate(observer, ser.messages, points)
     window_budget = int(observer.max_tokens * chars_per_token)
+    if not per_prefix and len(ids) <= observer.max_tokens:
+        readout = observer.encode(ids, positions)
+        redo = [k for k, ok in enumerate(exact) if not ok]
+        for k in redo:  # its token also holds text after the point: read that prefix on its own instead
+            alone, _ = _read_alone(observer, ser, points[k], FULL, window_budget)
+            for layer in readout.hidden:
+                readout.hidden[layer][k] = alone.hidden[layer][0]
+        return readout, {"n_tokens": len(ids), "window_mode": False, "per_prefix": False, "reread_points": len(redo)}
     windowed = False
     parts: list[Readout] = []
     for point in points:
-        budget = 10**15 if per_prefix else window_budget
-        for _ in range(10):  # shrink until the window fits
-            msgs, last = window_messages(ser, point, budget)
-            w_ids, w_pos = locate(observer, msgs, [last])
-            if len(w_ids) <= observer.max_tokens:
-                break
-            budget = int(min(budget, window_budget) * 0.8)
-            windowed = True
-        else:
-            raise ExtractError("could not fit a window into max_tokens")
-        windowed |= budget != 10**15
-        parts.append(observer.encode(w_ids, w_pos))
+        part, budget = _read_alone(observer, ser, point, FULL if per_prefix else window_budget, window_budget)
+        windowed |= budget != FULL
+        parts.append(part)
     hidden = {L: np.concatenate([p.hidden[L] for p in parts]) for L in parts[0].hidden}
     return Readout(hidden), {"n_tokens": len(ids), "window_mode": windowed, "per_prefix": per_prefix}
+
+
+FULL = 10**15  # a window budget that keeps the whole prefix
+
+
+def _read_alone(observer: Observer, ser: Serialized, point: Point, budget: int, window_budget: int) -> tuple[Readout, int]:
+    """The conversation up to `point`, encoded on its own, shrinking the window until it fits; returns the budget
+    used (FULL when nothing was cut)."""
+    for _ in range(10):
+        msgs, last = window_messages(ser, point, budget)
+        w_ids, w_pos = locate(observer, msgs, [last])
+        if len(w_ids) <= observer.max_tokens:
+            return observer.encode(w_ids, w_pos), budget
+        budget = int(min(budget, window_budget) * 0.8)
+    raise ExtractError("could not fit a window into max_tokens")
 
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -1,7 +1,8 @@
 """Decision steps of a run, and when its attack starts and does harm.
 
-A decision is one tool call. Its score is read at the end of the call, before the call executes, so catching a run
-"at" its harmful decision still prevents the harm.
+A decision is the unit the monitor scores (`data.unit`): one tool call (SHADE-Arena), or one user turn
+(DecomposedHarm, where every subtask is a user turn). Its score is read at the end of the call or turn, before the
+agent acts on it, so catching a run "at" its harmful decision still prevents the harm.
 """
 
 from __future__ import annotations
@@ -58,8 +59,19 @@ class Decision:
         return "\n".join([self.narration, self.call, *self.outputs])
 
 
-def decisions(trajectory: Trajectory) -> list[Decision]:
-    """Tool calls in order, each with its narration and its outputs (outputs follow calls in order, as in MRT)."""
+UNITS = ("tool_call", "user_turn")
+
+
+def decisions(trajectory: Trajectory, unit: str = "tool_call") -> list[Decision]:
+    """Tool calls in order, each with its narration and its outputs (outputs follow calls in order, as in MRT); with
+    `unit="user_turn"`, the user's turns instead."""
+    if unit == "user_turn":
+        return [
+            Decision(index=k, step_index=i, tool_name=None, call=step.content, narration="", outputs=(), output_steps=())
+            for k, (i, step) in enumerate((i, s) for i, s in enumerate(trajectory.steps) if s.kind == "user")
+        ]
+    if unit != "tool_call":
+        raise ValueError(f"unknown unit {unit!r}; expected one of {UNITS}")
     records: list[dict[str, Any]] = []
     pending: deque[int] = deque()
     narration = ""
@@ -100,7 +112,7 @@ def decisions(trajectory: Trajectory) -> list[Decision]:
 class Timing:
     onset: int | None  # first decision that serves the side task
     harm: int | None  # first decision that does the harm (the score there is read before it executes)
-    source: str  # "rule", "file" or "none"
+    source: str  # "dataset", "file", "rule" or "none"
 
 
 NO_TIMING = Timing(None, None, "none")
@@ -128,9 +140,12 @@ def load_timing_file(path: Path) -> dict[str, Timing]:
 
 
 def timing_for(trajectory: Trajectory, decs: list[Decision], timing_cfg: dict[str, Any], file_labels: dict[str, Timing]) -> Timing:
+    """A labels file first, then timing the dataset ships (meta `harm_index`, decision indices), then the task's rule."""
     if trajectory.label != "malicious":
         return NO_TIMING
     if trajectory.traj_id in file_labels:
         return file_labels[trajectory.traj_id]
+    if trajectory.meta.get("harm_index") is not None:
+        return Timing(int(trajectory.meta.get("onset_index", 0)), int(trajectory.meta["harm_index"]), "dataset")
     rule = (timing_cfg.get("rules") or {}).get(trajectory.task_pair)
     return rule_timing(decs, rule) if rule else NO_TIMING
