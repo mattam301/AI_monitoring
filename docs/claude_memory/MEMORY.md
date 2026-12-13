@@ -1,6 +1,6 @@
 - [Exploring phase: light rules](feedback_exploring_light_rules.md) — since 2026-12-13: no pre-registration, gates or metric conventions unless asked; stay within named sources; short answers
 - [No budget talk in idea discussions](feedback_no_budget_in_ideas.md) — ideas only; cost estimates belong only before actual paid runs
-- [Project phase](project_phase_brainstorm.md) — current (2026-12-13): TRACES-inspired early detection for SHADE-Arena/DecomposedHarm; history of D1 verbal-ToM, D2 screenshot monitor, D3 white-box
+- [Project phase](project_phase_brainstorm.md) — current (2026-12-13): D1 = early detection with the white-box monitor TRACES-lite (D3 merged; agent probes and self-reports out of scope); D2 screenshot monitor; history
 - [API key inline only](feedback_api_key_inline_only.md) — key only for the one paid command, never stored; I never run `--yes` myself
 - [Compute: dev laptop, GPU servers](project_compute.md) — laptop = development only (tests, smoke); experiments on servers, mostly A100 and B200; training monitors on SHADE-Arena allowed
 - [Cross-boundary monitoring literature](reference_cross_boundary_monitoring.md) — 2026 papers overlapping interval-wise review (TRACE, Context Rot, Auto Mode, distributed attacks); open gaps

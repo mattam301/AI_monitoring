@@ -5,7 +5,7 @@ exploring directions, so there is no fixed research process here. `README.md` is
 
 | Path | What |
 |---|---|
-| `monitor_faithfulness/` | D1: verbal ToM monitoring and interval-wise review (package `mf`); also the D3 white-box plan |
+| `monitor_faithfulness/` | D1: monitoring long and split agent runs (package `mf`); the white-box monitor (TRACES-lite) is `src/mf/early/` |
 | `multimodal_monitoring/` | D2: what a screenshot monitor misses (package `screen_gap`); standalone, with its own `CLAUDE.md` |
 | `third_party/shade_arena/` | the vendored part of SHADE-Arena that D1 runs (MIT) |
 | `docs/DATASETS.md` | datasets in use, licences and canaries, how to add one |

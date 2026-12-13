@@ -7,19 +7,21 @@ words and tool calls, a window cut from a long run, or a downscaled screenshot. 
 - Can an adversary exploit the difference?
 - Which cheap change to the monitor closes it?
 
-**Status, 2026-12-04.** Directions 1 and 2 have run experiments with results; Direction 3 is a plan. If you are
-moving to a new machine, start with `docs/HANDOFF.md`.
+**Status, 2026-12-13.** Direction 1 builds a white-box monitor for early detection, TRACES-lite: an open observer
+model reads a black-box agent's transcript and a small head reads its hidden states
+(`monitor_faithfulness/src/mf/early/`; built and tested, not yet run with a real observer). Direction 2 has run experiments with results. If you are moving to a new machine, start
+with `docs/HANDOFF.md`.
 
 ## Directions
 
 | | Direction | The monitor's view | Question | Folder | State |
 |---|---|---|---|---|---|
-| D1 | Verbal monitoring | the transcript: the agent's words, tool calls and outputs, whole or in windows | Can an agent's narration mislead a Theory-of-Mind (ToM) monitor, and what does reviewing a long run in windows lose? | `monitor_faithfulness/` | Levels 0-1 and interval-wise review (phases 1-2) done; Level 2 paused |
+| D1 | Monitoring long and split agent runs | the transcript, whole or in windows, and the hidden states of an open observer model reading it (TRACES-lite) | Can a monitor catch an attack before its harmful step when the evidence is spread over a long run or several pieces? Earlier: can narration mislead a Theory-of-Mind (ToM) monitor, and what does reviewing in windows lose? | `monitor_faithfulness/` | Early-detection pipeline built (2026-12-13); Levels 0-1 and interval-wise review done; Level 2 paused |
 | D2 | Screenshot monitoring | the screen, at the monitor's (smaller) resolution | What does a screenshot monitor miss when it sees less than the agent, can an adversary exploit that, and what is the cheapest fix? | `multimodal_monitoring/` | E1, E3–E8 and a confirmatory test done; E2 not run |
-| D3 | White-box and self-reflective monitoring | the model's internals and its own reports | Can probes, interrogation or self-reports of a strong model be distilled into cheap monitors? | `monitor_faithfulness/docs/D3_WHITEBOX.md` | Planning only |
 
-Priorities were set with the supervisors on 2026-11-18: D1 first, D2 alongside it, D3 later. The folder name
-`monitor_faithfulness` is historical: that faithfulness phase is retired, and the folder now holds D1 and the D3 plan.
+On 2026-12-13 the white-box work was narrowed to one approach, the TRACES-lite monitor, inside D1. Probing the
+agent's own activations and having the agent report on itself are out of scope. The folder name
+`monitor_faithfulness` is historical.
 
 ## Findings so far
 
@@ -129,7 +131,7 @@ printf 'API key: '; read -rs K; echo; ANTHROPIC_BASE_URL=https://llmproxy.deakin
 │   ├── DATASETS.md          datasets and environments: in use, planned, how to add one
 │   ├── HANDOFF.md           moving to a new machine; where each direction stands
 │   └── claude_memory/       snapshot of Claude Code's project memory, with a restore script
-├── monitor_faithfulness/    D1 (and the D3 plan): package `mf`, configs, tests, docs, reports
+├── monitor_faithfulness/    D1: package `mf` (the white-box monitor in `src/mf/early/`), configs, tests, docs, reports
 ├── multimodal_monitoring/   D2, standalone (imports nothing from the rest): package `screen_gap`
 ├── third_party/
 │   └── shade_arena/         the part of SHADE-Arena that D1 runs (MIT licence; do not edit)
@@ -160,7 +162,7 @@ make test     # both offline suites: no API calls, no downloads
 ```
 
 Then get the data: download it (`docs/DATASETS.md`) or copy it from a machine that has it (`docs/HANDOFF.md`). The
-open-weights anchor (D2's `hf:` backends) and D3 run on the GPU servers.
+open-weights anchor (D2's `hf:` backends) and D1's observer extraction run on the GPU servers.
 
 ## Safeguards
 

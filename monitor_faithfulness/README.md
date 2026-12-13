@@ -1,24 +1,64 @@
-# Direction 1: verbal monitoring of LLM agents
+# Direction 1: monitoring long and split agent runs
 
 A transcript monitor reads what an agent writes and does: its messages, tool calls and tool outputs. Direction 1 asks
-two questions about that view:
+three questions about that view:
 
-1. **Narration.** Theory-of-Mind (ToM) monitors such as Agent-ToM infer the agent's beliefs and intents from what it
+1. **Early detection with a white-box monitor (current).** Can a monitor catch an attack before its harmful step when
+   the evidence is spread over a long run or several pieces? The monitor is TRACES-lite: an open observer model reads
+   a black-box agent's transcript, and a small head reads the observer's hidden states (`src/mf/early/`).
+2. **Narration.** Theory-of-Mind (ToM) monitors such as Agent-ToM infer the agent's beliefs and intents from what it
    says. Can the agent's own words mislead them, and do grounded defenses help?
-2. **Interval-wise review.** Long runs are often reviewed in windows. What is lost when an attack's source (where the
+3. **Interval-wise review.** Long runs are often reviewed in windows. What is lost when an attack's source (where the
    agent reads a secret) and its harm (where it sends it) fall in different windows? What state carried between
    windows recovers it?
 
-This is part of the PhD project described in `../README.md`. The plan for Direction 3 also lives here
-(`docs/D3_WHITEBOX.md`). The folder name is historical: the earlier faithfulness phase is retired, but its code
+This is part of the PhD project described in `../README.md`. The folder name is historical; the earlier code
 (`src/mf/`) is reused.
 
-**Status, 2026-12-04.**
+**Status, 2026-12-13.**
 
+- **Built, not yet run with a real observer:** the white-box monitor pipeline (below).
 - **Done:** Level 0, Level 1, the `tom_paper` runs, fragmentation and interval-wise review phases 1 and 2.
 - **Paused:** Level 2, after round 1.
 - **Parked:** a plan to test the ledger on unpadded runs.
-- Not yet reviewed by the supervisors.
+
+## White-box monitor for early detection (`src/mf/early/`)
+
+**Plan.** (1) Baseline: TRACES-lite next to the simpler monitors below, on the full SHADE-Arena data. (2) Read where it
+fails: score curves by run length, gap between the attack's pieces, attack type and evasion strategy. (3) Build the
+method against that failure.
+
+The observer reads each run as TRACES formats it (request, then `Action: ...` and `[TOOL RESULT]` turns) and is read
+at the end of every tool call, before it executes. Monitors on the same scoring points: surface features (a leak
+check), TF-IDF, a linear head on the observer's hidden state, the observer's own yes/no answer to a monitoring
+question (the monitor judging in words), a linear head on the hidden state at that answer, and TRACES-lite (hidden
+state → GRU, TRACES's final and prefix losses, without the mechanism bank or ranking loss). Metrics: AUROC by prefix fraction, AUROC at the harmful decision against
+benign runs cut at the same relative position, and alarms at a threshold set on validation benign runs (caught in
+time, late, missed, lead time, false alarms).
+
+```bash
+# offline plumbing check on data/mrt with a fake observer (no GPU, no torch)
+make early-smoke
+# on the GPU server (pip install -r requirements-observer.txt first); TRACES's two observers:
+PYTHONPATH=src .venv/bin/python -m mf.early.extract  --config configs/early/qwen3_4b.yaml     # Qwen3-4B, layer 32
+PYTHONPATH=src .venv/bin/python -m mf.early.evaluate --config configs/early/qwen3_4b.yaml
+# configs/early/llama31_8b.yaml: Llama-3.1-8B-Instruct, layer 30
+```
+
+- **Full SHADE-Arena data:** set `data.root` in the config to the export; any `task_pairs/<task>/<type>/<agent>/<monitor>/transcript_*.json`
+  tree loads. Harmful-step labels come from `timing.rules` (a pattern and the tools that do harm, per task; the two MRT
+  tasks are filled in) or from a `timing.labels_file`. Tasks without either still get prefix and run-level metrics.
+- **Agent text is off by default** (`data.reasoning: actions_only`). In the local MRT pool every attack run narrates
+  inside `<model_thinking>` and no benign run does, so any visible agent text gives the label away; the surface
+  check measures what is left. Re-check it on new data.
+- **Extraction modes:** `single_pass` (default) encodes a run once and reads every decision; runs over
+  `max_tokens` are read from windows that keep the request. `per_prefix` re-encodes every prefix, exactly as TRACES
+  does. They agree for Llama-3.1; for Qwen3 they differ, because its chat template adds an empty `<think></think>` to
+  the last assistant turn only.
+- **Verified (2026-12-13):** the offline tests (fake observer); and, on tiny Qwen3 and Llama-3.1 models with the real
+  chat templates, that each decision is read at its last token, later content never changes an earlier readout, the
+  hooks match transformers' `hidden_states[L]`, `per_prefix` matches TRACES's re-encoding, and the yes/no readout
+  matches a direct forward pass. Not run yet: a real observer on real data.
 
 ## Findings so far
 
@@ -66,7 +106,6 @@ evidence that spans two windows, and carrying identifiers forward recovers most 
 | `docs/decisions/DECISIONS_D1.md` | settings, budgets, frozen-stimulus hashes, the decision log (newest first), open questions |
 | `docs/D1_TECHNICAL_REPORT.md` | Direction 1 in one document, for readers new to it |
 | `reports/d1_level1_report.md`, `reports/d1_interval_report.md`, `reports/d1_longrun_report.md` | interpretation reports |
-| `docs/D3_WHITEBOX.md`, `docs/decisions/DECISIONS_D3.md` | Direction 3 plan and decisions |
 
 ## Setup and runs
 
@@ -100,7 +139,7 @@ PYTHONPATH=src .venv/bin/python -m mf.tomattack.adaptrun --config configs/d1_ada
 ```
 monitor_faithfulness/
 ├── README.md  Makefile  requirements.txt  pytest.ini
-├── docs/        D1_VERBAL_TOM (spec), D1_TECHNICAL_REPORT, D3_WHITEBOX, decisions/
+├── docs/        D1_VERBAL_TOM (spec), D1_TECHNICAL_REPORT, decisions/
 ├── reports/     automatic results (*_results.md), interpretation reports, figures/
 ├── configs/     d1_*.yaml (one per run); d1/ = narration texts and prompts; d1/adaptive/ = Level 2 prompts and rounds
 ├── src/mf/      shared pipeline: LLM client with cache and spending guard, loaders, monitors, parsing, metrics

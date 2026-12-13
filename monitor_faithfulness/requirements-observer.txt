@@ -1,0 +1,7 @@
+# Early-detection observer (src/mf/early/), on the GPU server only; the offline tests never need these.
+# Install on top of requirements.txt:  .venv/bin/python -m pip install -r requirements-observer.txt
+# Checked on 2026-12-13 with torch 2.15.0 and transformers 5.27.1 (tiny Qwen3 and Llama-3.1 test models).
+# Qwen3 needs transformers >= 4.51.
+torch>=2.4
+transformers>=4.51
+accelerate>=1.0

@@ -110,8 +110,8 @@ The findings are summarised in the root `README.md`. Open threads:
   - B: run E5 as a test of it;
   - C: add a second monitor model that answers.
 
-**D3** (`monitor_faithfulness/docs/D3_WHITEBOX.md`)
+**D1's white-box monitor** (`monitor_faithfulness/src/mf/early/`)
 
-- Planning only. This is the main use for the GPU server: design for multi-GPU A100/B200 nodes, with one process per
-  GPU, and keep TF32 off by default for numbers comparable to the laptop.
+- TRACES-lite. Observer extraction is the main use for the GPU server: install
+  `monitor_faithfulness/requirements-observer.txt` there.
 - Training monitors on SHADE-Arena data is allowed (settled 2026-12-13; see `docs/DATASETS.md`).
