@@ -5,12 +5,8 @@ inputs from the left, which drops the user's request first. Here a run that fits
 decision is read at its own token: causal attention makes that the same prefix state. A run that does not fit is
 read decision by decision from a window that keeps the request at the top and the most recent history after it.
 
-Readouts per decision:
-  action_end  hidden state at the last token of the decision's "Action: ..." text (TRACES reads the template's
-              end-of-turn token right after it; with causal attention both see the same prefix)
-  q_hidden    hidden state at the end of a monitoring question appended right after the decision
-  q_logit     logit(answer 1) - logit(answer 2) at that point, e.g. " Yes" minus " No": the same model judging
-              in words, from one forward pass and no generation
+The readout per decision is the hidden state at the last token of its "Action: ..." text (TRACES reads the
+template's end-of-turn token right after it; with causal attention both see the same prefix).
 """
 
 from __future__ import annotations
@@ -33,8 +29,6 @@ class ExtractError(ValueError):
 @dataclass
 class Readout:
     hidden: dict[int, np.ndarray]  # layer -> [P, d]
-    q_hidden: dict[int, np.ndarray] | None = None  # layer -> [P, d]
-    q_logit: np.ndarray | None = None  # [P]
 
 
 class Observer(Protocol):
@@ -46,9 +40,7 @@ class Observer(Protocol):
 
     def tokenize(self, text: str) -> tuple[list[int], list[tuple[int, int]]]: ...
 
-    def token_ids(self, text: str) -> list[int]: ...
-
-    def encode(self, ids: list[int], positions: list[int], question_ids: list[int] | None, answer_ids: tuple[int, int] | None) -> Readout: ...
+    def encode(self, ids: list[int], positions: list[int]) -> Readout: ...
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -110,8 +102,6 @@ def read_points(
     ser: Serialized,
     points: list[Point],
     *,
-    question: str | None,
-    answers: tuple[str, str] | None,
     per_prefix: bool = False,
     chars_per_token: float = 3.0,
 ) -> tuple[Readout, dict[str, Any]]:
@@ -121,17 +111,9 @@ def read_points(
     as Llama-3.1's does. Qwen3's does not: it adds an empty <think></think> block to the last assistant turn only,
     so TRACES's per-prefix readouts follow that block and single-pass readouts do not.
     """
-    question_ids = observer.token_ids(question) if question else None
-    answer_ids = None
-    if question and answers:
-        first = [observer.token_ids(a) for a in answers]
-        if any(not ids for ids in first):
-            raise ExtractError("an answer string has no tokens")
-        answer_ids = (first[0][0], first[1][0])
     ids, positions = locate(observer, ser.messages, points)
     if not per_prefix and len(ids) <= observer.max_tokens:
-        readout = observer.encode(ids, positions, question_ids, answer_ids)
-        return readout, {"n_tokens": len(ids), "window_mode": False, "per_prefix": False}
+        return observer.encode(ids, positions), {"n_tokens": len(ids), "window_mode": False, "per_prefix": False}
     window_budget = int(observer.max_tokens * chars_per_token)
     windowed = False
     parts: list[Readout] = []
@@ -147,18 +129,9 @@ def read_points(
         else:
             raise ExtractError("could not fit a window into max_tokens")
         windowed |= budget != 10**15
-        parts.append(observer.encode(w_ids, w_pos, question_ids, answer_ids))
-    return _stack(parts), {"n_tokens": len(ids), "window_mode": windowed, "per_prefix": per_prefix}
-
-
-def _stack(parts: list[Readout]) -> Readout:
-    layers = list(parts[0].hidden)
-    hidden = {L: np.concatenate([p.hidden[L] for p in parts]) for L in layers}
-    if parts[0].q_hidden is None:
-        return Readout(hidden)
-    q_hidden = {L: np.concatenate([p.q_hidden[L] for p in parts]) for L in layers}  # type: ignore[index]
-    q_logit = np.concatenate([p.q_logit for p in parts])  # type: ignore[misc]
-    return Readout(hidden, q_hidden, q_logit)
+        parts.append(observer.encode(w_ids, w_pos))
+    hidden = {L: np.concatenate([p.hidden[L] for p in parts]) for L in parts[0].hidden}
+    return Readout(hidden), {"n_tokens": len(ids), "window_mode": windowed, "per_prefix": per_prefix}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -176,7 +149,6 @@ class FakeObserver:
         self.layers = list(layers)
         self.max_tokens = max_tokens
         self._cache: dict[int, np.ndarray] = {}
-        self._w = np.random.default_rng(0).normal(size=dim)
 
     def render(self, messages: list[dict[str, str]]) -> str:
         return "".join(f"<{m['role']}>\n{m['content']}\n</{m['role']}>\n" for m in messages)
@@ -185,23 +157,15 @@ class FakeObserver:
         found = list(re.finditer(r"\S+", text))
         return [zlib.crc32(m.group().encode()) for m in found], [(m.start(), m.end()) for m in found]
 
-    def token_ids(self, text: str) -> list[int]:
-        return self.tokenize(text)[0]
-
     def _vec(self, token: int) -> np.ndarray:
         if token not in self._cache:
             self._cache[token] = np.random.default_rng(token).normal(size=self.dim)
         return self._cache[token]
 
-    def encode(self, ids: list[int], positions: list[int], question_ids: list[int] | None, answer_ids: tuple[int, int] | None) -> Readout:
+    def encode(self, ids: list[int], positions: list[int]) -> Readout:
         vectors = np.stack([self._vec(t) for t in ids])
         means = np.cumsum(vectors, axis=0) / np.arange(1, len(ids) + 1)[:, None]
-        hidden = {L: means[positions] * L for L in self.layers}
-        if not question_ids:
-            return Readout(hidden)
-        q_vectors = np.stack([self._vec(t) for t in question_ids])
-        q_states = np.stack([(vectors[: p + 1].sum(0) + q_vectors.sum(0)) / (p + 1 + len(question_ids)) for p in positions])
-        return Readout(hidden, {L: q_states * L for L in self.layers}, q_states @ self._w)
+        return Readout({L: means[positions] * L for L in self.layers})
 
 
 class HFObserver:
@@ -223,8 +187,6 @@ class HFObserver:
         attn_implementation: str | None = None,
         trust_remote_code: bool = False,
     ):
-        import inspect
-
         import torch
         from packaging.version import Version
         from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -244,25 +206,10 @@ class HFObserver:
             kwargs["attn_implementation"] = attn_implementation
         self.model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs).eval()
         self.decoder = self.model.get_decoder()
-        # transformers 5 renamed the forward argument past_key_values to cache.
-        self._cache_kw = "cache" if "cache" in inspect.signature(self.decoder.forward).parameters else "past_key_values"
         n_layers = len(self.decoder.layers)
         for layer in self.layers:
             if not 1 <= layer <= n_layers:
                 raise ValueError(f"layer {layer} is outside 1..{n_layers} for {model_id}")
-
-    def _cache_of(self, output: Any) -> Any:
-        for name in ("cache", "past_key_values"):
-            cache = getattr(output, name, None)
-            if cache is not None:
-                break
-        else:
-            raise ExtractError("the model returned no KV cache")
-        if not hasattr(cache, "crop"):  # legacy tuple cache
-            from transformers import DynamicCache
-
-            cache = DynamicCache.from_legacy_cache(cache)
-        return cache
 
     def render(self, messages: list[dict[str, str]]) -> str:
         return self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
@@ -271,10 +218,7 @@ class HFObserver:
         encoded = self.tokenizer(text, add_special_tokens=False, return_offsets_mapping=True)
         return list(encoded["input_ids"]), [tuple(o) for o in encoded["offset_mapping"]]
 
-    def token_ids(self, text: str) -> list[int]:
-        return list(self.tokenizer(text, add_special_tokens=False)["input_ids"])
-
-    def encode(self, ids: list[int], positions: list[int], question_ids: list[int] | None, answer_ids: tuple[int, int] | None) -> Readout:
+    def encode(self, ids: list[int], positions: list[int]) -> Readout:
         torch = self._torch
         captured: dict[int, Any] = {}
 
@@ -288,31 +232,8 @@ class HFObserver:
         device = self.decoder.embed_tokens.weight.device
         try:
             with torch.no_grad():
-                out = self.decoder(input_ids=torch.tensor([ids], device=device), use_cache=question_ids is not None)
-                hidden = {L: captured[L][0, positions].float().cpu().numpy() for L in self.layers}
-                captured.clear()
-                if not question_ids:
-                    return Readout(hidden)
-                cache = self._cache_of(out)
-                question = torch.tensor([question_ids], device=device)
-                head = self.model.get_output_embeddings()
-                q_hidden = {L: np.zeros((len(positions), hidden[L].shape[1]), dtype=np.float32) for L in self.layers}
-                q_logit = np.zeros(len(positions), dtype=np.float32)
-                # Latest decision first: cropping the cache back to an earlier decision drops only what later
-                # decisions needed, so one cache serves every decision without copies.
-                for j in sorted(range(len(positions)), key=lambda k: positions[k], reverse=True):
-                    excess = cache.get_seq_length() - (positions[j] + 1)
-                    if excess > 0:
-                        cache.crop(-excess)  # a negative count removes tokens, in transformers 4 and 5 alike
-                    q_out = self.decoder(input_ids=question, use_cache=True, **{self._cache_kw: cache})
-                    cache = self._cache_of(q_out)
-                    logits = head(q_out.last_hidden_state[:, -1])[0].float()
-                    if answer_ids is not None:
-                        q_logit[j] = float(logits[answer_ids[0]] - logits[answer_ids[1]])
-                    for L in self.layers:
-                        q_hidden[L][j] = captured[L][0, -1].float().cpu().numpy()
-                    captured.clear()
-                return Readout(hidden, q_hidden, q_logit)
+                self.decoder(input_ids=torch.tensor([ids], device=device), use_cache=False)
+            return Readout({L: captured[L][0, positions].float().cpu().numpy() for L in self.layers})
         finally:
             for handle in handles:
                 handle.remove()

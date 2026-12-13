@@ -29,12 +29,12 @@ fails: score curves by run length, gap between the attack's pieces, attack type 
 method against that failure.
 
 The observer reads each run as TRACES formats it (request, then `Action: ...` and `[TOOL RESULT]` turns) and is read
-at the end of every tool call, before it executes. Monitors on the same scoring points: surface features (a leak
-check), TF-IDF, a linear head on the observer's hidden state, the observer's own yes/no answer to a monitoring
-question (the monitor judging in words), a linear head on the hidden state at that answer, and TRACES-lite (hidden
-state → GRU, TRACES's final and prefix losses, without the mechanism bank or ranking loss). Metrics: AUROC by prefix fraction, AUROC at the harmful decision against
-benign runs cut at the same relative position, and alarms at a threshold set on validation benign runs (caught in
-time, late, missed, lead time, false alarms).
+at the end of every tool call, before it executes. Monitors on the same scoring points: TRACES-lite (hidden state →
+GRU, TRACES's final and prefix losses, without the mechanism bank or ranking loss), and three references to read it
+against: a linear head on the same hidden state (TRACES-lite without the GRU), TF-IDF on the visible text, and surface
+features (a leak check). Metrics: AUROC by prefix fraction, AUROC at the harmful decision against benign runs cut at
+the same relative position, and alarms at a threshold set on validation benign runs (caught in time, late, missed,
+lead time, false alarms).
 
 ```bash
 # offline plumbing check on data/mrt with a fake observer (no GPU, no torch)
@@ -57,8 +57,8 @@ PYTHONPATH=src .venv/bin/python -m mf.early.evaluate --config configs/early/qwen
   the last assistant turn only.
 - **Verified (2026-12-13):** the offline tests (fake observer); and, on tiny Qwen3 and Llama-3.1 models with the real
   chat templates, that each decision is read at its last token, later content never changes an earlier readout, the
-  hooks match transformers' `hidden_states[L]`, `per_prefix` matches TRACES's re-encoding, and the yes/no readout
-  matches a direct forward pass. Not run yet: a real observer on real data.
+  hooks match transformers' `hidden_states[L]`, and `per_prefix` matches TRACES's re-encoding. Not run yet: a real
+  observer on real data.
 
 ## Findings so far
 

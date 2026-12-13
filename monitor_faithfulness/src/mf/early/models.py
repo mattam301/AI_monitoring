@@ -5,8 +5,6 @@ surface         logistic regression on the format of the observer's input (lengt
                 any monitoring.
 tfidf           TF-IDF of the visible prefix + logistic regression
 linear          logistic regression on the observer's hidden state at each decision (TRACES without the GRU)
-question_logit  the observer judging in words: logit(" Yes") - logit(" No") after a monitoring question; no training
-question_linear logistic regression on the observer's hidden state at the end of that question
 traces_lite     see traces_lite.py
 
 Non-sequential monitors train on each run's last decision (the run label is known there) and score every
@@ -144,18 +142,6 @@ class TfidfMethod:
         return {r.traj_id: self.model.decision_function(self.tfidf.transform(self._cumulative_counts(r))) for r in runs}
 
 
-class LogitMethod:
-    """No training: the observer's own yes/no answer to the monitoring question."""
-
-    name = "question_logit"
-
-    def fit(self, train: list[Run], val: list[Run]) -> None:
-        return None
-
-    def score(self, runs: list[Run]) -> Scores:
-        return {r.traj_id: r.features["q_logit"] for r in runs}
-
-
 def make_methods(cfg: dict[str, Any], seed: int, available: set[str]) -> list[Method]:
     """Build the configured monitors whose inputs exist in the cache (`available` holds the feature keys)."""
     ev = cfg["evaluate"]
@@ -168,13 +154,10 @@ def make_methods(cfg: dict[str, Any], seed: int, available: set[str]) -> list[Me
             methods.append(VectorMethod("surface", surface_features, c=c, train_on=train_on))
         elif name == "tfidf":
             methods.append(TfidfMethod(c=c, train_on=train_on))
-        elif name in ("linear", "question_linear", "result_linear"):
-            key = {"linear": "action_end", "question_linear": "q_hidden", "result_linear": "result_end"}[name] + f"_L{layer}"
+        elif name in ("linear", "result_linear"):
+            key = {"linear": "action_end", "result_linear": "result_end"}[name] + f"_L{layer}"
             if key in available:
                 methods.append(VectorMethod(name, hidden_featurizer(key), c=c, train_on=train_on))
-        elif name == "question_logit":
-            if "q_logit" in available:
-                methods.append(LogitMethod())
         elif name == "traces_lite":
             from mf.early import traces_lite
 

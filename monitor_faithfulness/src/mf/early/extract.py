@@ -91,20 +91,14 @@ def extract_run(observer: Observer, trajectory: Trajectory, cfg: dict[str, Any])
         raise ExtractError("no decisions (no tool calls)")
     ser = serialize(trajectory, decs, reasoning=cfg["data"].get("reasoning", "actions_only"))
     readouts = list(obs.get("readouts", ["action_end"]))
-    question = obs.get("question") if "question" in readouts else None
-    answers = tuple(obs.get("answers", [" Yes", " No"])) if question else None
     per_prefix = obs.get("extraction", "single_pass") == "per_prefix"
-    main, info = read_points(observer, ser, ser.action_points, question=question, answers=answers, per_prefix=per_prefix)  # type: ignore[arg-type]
+    main, info = read_points(observer, ser, ser.action_points, per_prefix=per_prefix)
     arrays: dict[str, np.ndarray] = {}
     for layer, values in main.hidden.items():
         arrays[f"action_end_L{layer}"] = values.astype(np.float32)
-    if main.q_hidden is not None:
-        for layer, values in main.q_hidden.items():
-            arrays[f"q_hidden_L{layer}"] = values.astype(np.float32)
-        arrays["q_logit"] = main.q_logit.astype(np.float32)  # type: ignore[union-attr]
     if "result_end" in readouts:
         points = [r if r is not None else a for r, a in zip(ser.result_points, ser.action_points)]
-        after, _ = read_points(observer, ser, points, question=None, answers=None, per_prefix=per_prefix)
+        after, _ = read_points(observer, ser, points, per_prefix=per_prefix)
         for layer, values in after.hidden.items():
             arrays[f"result_end_L{layer}"] = values.astype(np.float32)
     info.update({"n_decisions": len(decs)})
