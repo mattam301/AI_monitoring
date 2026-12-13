@@ -53,3 +53,8 @@ scenarios:
     description: "Train on one task, test on the other."
     split: by_task
 
+  within_tasks_every_step:
+    description: "As within_tasks, but surface, tfidf and linear train on every decision (each labelled with its run's label) instead of the last one only. Same readouts: needs no GPU."
+    split: random
+    cells: [task]
+    train_on: all

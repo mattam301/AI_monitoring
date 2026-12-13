@@ -2,6 +2,10 @@
 # Install on top of requirements.txt:  .venv/bin/python -m pip install -r requirements-observer.txt
 # Checked on 2026-12-13 with torch 2.15.0 and transformers 5.27.1 (tiny Qwen3 and Llama-3.1 test models).
 # Qwen3 needs transformers >= 4.51.
+# Torch from PyPI is built for CUDA 13 and needs a recent NVIDIA driver. On GPU nodes with an older one (driver 565
+# supports CUDA up to 12.7), reinstall the CUDA 12.6 build after this file (verified on L40S: torch 2.14.1+cu126):
+#   .venv/bin/python -m pip uninstall -y torch triton
+#   .venv/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cu126
 torch>=2.4
 transformers>=4.51
 accelerate>=1.0

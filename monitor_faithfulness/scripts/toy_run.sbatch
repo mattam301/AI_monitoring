@@ -10,11 +10,12 @@
 # Submit from monitor_faithfulness/, with HF_HOME exported as above:
 #   mkdir -p results && sbatch scripts/toy_run.sbatch     log: results/slurm-<job id>.out
 #
-# V100s are excluded: no bfloat16, and too little memory for 8B at 32k tokens. That leaves the A100, L40S and RTX PRO 6000.
+# Excluded: the V100s (no bfloat16, too little memory for 8B at 32k tokens) and the RTX PRO 6000 (Blackwell, which the
+# CUDA 12.6 build of torch, matching the cluster's driver 565, does not support). That leaves the A100 and the L40S nodes.
 #SBATCH --job-name=mf-toy
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:1
-#SBATCH --exclude=v100-f-[01-19],v100l-f-[01-06]
+#SBATCH --exclude=v100-f-[01-19],v100l-f-[01-06],rtxp6000l-f-01
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=08:00:00

@@ -227,6 +227,10 @@ class HFObserver:
         kwargs: dict[str, Any] = {dtype_key: getattr(torch, dtype), "device_map": device_map, "trust_remote_code": trust_remote_code}
         if attn_implementation:
             kwargs["attn_implementation"] = attn_implementation
+        if Version(transformers_version) >= Version("5"):
+            # transformers 5 swaps in layers fetched from the Hub by default; that fails offline (Slurm compute nodes)
+            # and changes the numerics we verified, so the observer keeps the library's own layers.
+            kwargs["use_kernels"] = False
         self.model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs).eval()
         self.decoder = self.model.get_decoder()
         n_layers = len(self.decoder.layers)
