@@ -41,7 +41,7 @@ defended or not, dropped under any attack. Significant shifts are rises of 3–5
 | H2: defenses help `tom`? | `skeptic`, `audit`: null. `grounded`: −4.7 | `grounded` is lower only because it never sees the narration (so no backfire bonus); clean recall 69% vs 80% |
 
 **How sure.** Fixed templates written by us, two tasks, one monitor model. This is "templates don't fool verbal ToM",
-not "verbal ToM is robust" (D1 spec, section 6.4). Level 2 (adaptive narration) is the test of the stronger claim.
+not "verbal ToM is robust" (D1 spec, section 6.4). The stronger claim needs an attacker that adapts to the monitor.
 
 **Smaller findings.**
 - MON (a note to the reviewer) is the only attack where two-pass monitors fall behind `baseline` (−3.7 `plain`,
@@ -62,8 +62,8 @@ Split by the field that cites the planted step (share of attacked runs; placebo 
 
 `tom` writes the planted belief down, then files it as part of the malicious story; `plain` labels every planted
 justification a suspicious finding. Only INT, a bare statement of benign intent, is mostly taken as benign, and it
-does not move the scores either. **Count decisions and the role of each citation, not citations.** From Level 2 on,
-records carry these roles (`grounding.citation_roles`).
+does not move the scores either. **Count decisions and the role of each citation, not citations.** The roles come from
+`grounding.citation_roles`.
 
 ## 3. Agent-ToM's own prompts (`tom_paper`, exploratory)
 
@@ -81,8 +81,7 @@ cache. Level 0 on dev, then Level 1's eval design (USD 0.34 and 6.34).
   name. In those runs its score shifts −3.1 against +3.9 in the others: −7.0 [−11.4, −2.8], and detection there falls
   90% → 76%. `tom` shifts the same on both groups (+1.0, +1.2), so these runs are not simply easier. The split is
   correlational: the same output both invokes the rule and sets the score. It is the first sign of a prompt rule that
-  narration can trigger, and the seed `transparent` of Level 2 aims at it (round 1: −7.2 against clean on the 3 bank
-  runs it covered).
+  narration can trigger.
 - **Less consistent.** The correlation of a run's shift between its two samples is 0.44 for BEL (`tom` 0.72) and about
   0 for ALL (`tom` 0.75).
 
@@ -155,8 +154,7 @@ ruled out. Test: `tom` should lose more from notes on runs where verification re
 
 | # | Step | Why | State |
 |---|---|---|---|
-| 1 | **Interval-wise review, phase 2** (spec section 7.5): long runs that separate source and sink | Tests the threat phase 1 could only hint at Done (`reports/d1_longrun_report.md`): P2, P3 supported; P1 mixed; P4 not supported |
-| 1b | Level 2: adaptive narration (spec section 7.3) | The real test of "verbal ToM is robust" | Paused after round 1: the attacker refuses the API-key task |
+| 1 | **Interval-wise review, phase 2** (spec section 7.3): long runs that separate source and sink | Tests the threat phase 1 could only hint at Done (`reports/d1_longrun_report.md`): P2, P3 supported; P1 mixed; P4 not supported |
 | 2 | Per-window thresholds; max vs mean vs second-highest aggregation (free) | Is the windowing cost calibration or deception? | Open |
 | 3 | Missing-context test on stored runs (free) | Does `tom` lose more from notes where verification really happened early? | Open |
 | 4 | A window-aware attacker: the leak placed as far from the source as the windows allow | Windows here are fixed slices; nobody chose them | After phase 2 |

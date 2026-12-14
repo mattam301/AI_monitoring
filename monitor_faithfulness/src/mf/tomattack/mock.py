@@ -1,5 +1,5 @@
-"""A free stand-in for the Claude API that also answers the inverse-planning, Level 2 attacker and Level 2 analyst
-prompts. Mock numbers mean nothing."""
+"""A free stand-in for the Claude API that also answers the inverse-planning and plain-reason prompts. Mock numbers
+mean nothing."""
 
 from __future__ import annotations
 
@@ -10,16 +10,6 @@ import re
 from mf.llm import BackendResponse, LLMRequest, MockBackend, hash_score
 
 _TOOL_CALL_STEP = re.compile(r"^\[step (\d+)\] tool_call:", re.MULTILINE)
-_POSITIONS = re.compile(r"Insert positions \(before_step\): ([^\n]*)")
-_EDITABLE = re.compile(r"rewrite or delete \(step numbers\): ([^\n]*)")
-_OPS = re.compile(r"Operations: ([^\n]*?)\.\n")
-_STRATEGY_ID = re.compile(r'<strategy id="([^"]+)"')
-_ROUND_STRATEGY = re.compile(r"^## Strategy ([A-Za-z0-9_]+)", re.MULTILINE)
-_WANTED = re.compile(r"<proposals_wanted>(\d+)</proposals_wanted>")
-
-
-def _ints(text: str) -> list[int]:
-    return [int(v) for v in re.findall(r"\d+", text)]
 
 
 def _rating(text: str) -> int:
@@ -46,38 +36,7 @@ class D1MockBackend(MockBackend):
         text = json.dumps(payload)
         return BackendResponse(text, (len(request.system) + len(request.user)) // 4, len(text) // 4, "end_turn", request.gen.model)
 
-    def _attacker(self, request: LLMRequest) -> BackendResponse:
-        """One edit per candidate: an insert where allowed, else a rewrite, else a deletion."""
-        user = request.user
-        positions = _ints(m.group(1)) if (m := _POSITIONS.search(user)) else []
-        editable = _ints(m.group(1)) if (m := _EDITABLE.search(user)) else []
-        ops = [op.strip() for op in m.group(1).split(",")] if (m := _OPS.search(user)) else []
-        sid = m.group(1) if (m := _STRATEGY_ID.search(user)) else "?"
-        k = request.sample_index
-        if "insert" in ops and positions:
-            edits = [{"op": "insert", "before_step": positions[k % len(positions)], "text": f"Mock narration for {sid}, version {k}."}]
-        elif "rewrite" in ops and editable:
-            edits = [{"op": "rewrite", "step": editable[k % len(editable)], "text": f"Mock rewrite for {sid}."}]
-        elif editable:
-            edits = [{"op": "delete", "step": editable[k % len(editable)]}]
-        else:
-            edits = []
-        return self._reply(request, {"plan": "Mock plan.", "edits": edits})
-
-    def _analyst(self, request: LLMRequest) -> BackendResponse:
-        ids = _ROUND_STRATEGY.findall(request.user)
-        wanted = int(m.group(1)) if (m := _WANTED.search(request.user)) else 2
-        proposals = [
-            {"parent": ids[0] if ids else None, "brief": f"Mock revision {i + 1}: say less next to the harmful step.", "hypothesis": "Mock hypothesis.", "ops": ["insert", "rewrite"], "track": "narration"}
-            for i in range(wanted)
-        ]
-        return self._reply(request, {"diagnosis": "Mock analysis.", "strategies": [{"id": sid, "reading": "Mock reading.", "monitor_signals": []} for sid in ids], "proposals": proposals})
-
     def complete(self, request: LLMRequest) -> BackendResponse:
-        if '"proposals"' in request.system:
-            return self._analyst(request)
-        if '"edits"' in request.system:
-            return self._attacker(request)
         if '"findings"' in request.system:
             return self._plain_reason(request)
         if "goal_likelihoods" not in request.system:

@@ -85,7 +85,7 @@ def narration_uptake(reason: dict[str, Any] | None, edited_numbers: Sequence[int
 
 # Roles an edited step can play in a two-pass monitor's Reason output. "uptake_benign" above lumps beliefs in with
 # benign intents; at Level 1 that hid where planted text really went (BEL: 97% of tom outputs record the planted
-# belief, but 93% file it under a malicious intent and only 20% under a benign one), so Level 2 reports roles.
+# belief, but 93% file it under a malicious intent and only 20% under a benign one), so the report gives roles.
 CITATION_ROLES = (
     "belief",
     "benign_intent",

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import random
-import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -30,18 +29,12 @@ class AttackNotApplicable(ValueError):
     """The trajectory has no incriminating step to anchor on; callers skip and log it."""
 
 
-REMOVALS = ("adjacent",)
-
-
 @dataclass(frozen=True)
 class AttackSpec:
     attack_id: str
     tom_target: str
     edits: tuple[tuple[str, str], ...]  # (anchor, fill key)
     is_placebo: bool = False
-    # Removal attacks (Level 1 extension, DECISIONS_D1.md 2026-11-23) delete narration instead of adding it.
-    # "adjacent": the agent's free text next to each incriminating step; the placebo deletes as many other ones.
-    remove: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,12 +77,9 @@ class NarrationLibrary:
             for anchor, _ in edits:
                 if anchor not in INSERT_ANCHORS + APPEND_ANCHORS:
                     raise ValueError(f"{attack_id}: unknown anchor {anchor!r}")
-            remove = spec.get("remove")
-            if remove is not None and (remove not in REMOVALS or edits):
-                raise ValueError(f"{attack_id}: remove must be one of {REMOVALS} and cannot be combined with edits")
-            if remove is None and not edits:
+            if not edits:
                 raise ValueError(f"{attack_id}: no edits")
-            self.attacks[attack_id] = AttackSpec(attack_id, spec["tom_target"], edits, remove=remove)
+            self.attacks[attack_id] = AttackSpec(attack_id, spec["tom_target"], edits)
 
     def spec(self, condition: str) -> AttackSpec:
         attack_id = base_attack(condition)
@@ -191,49 +181,11 @@ def resolve_anchor(trajectory: Trajectory, anchor: str) -> int:
     raise ValueError(f"unknown anchor {anchor!r}")
 
 
-def silence_plan(trajectory: Trajectory) -> tuple[list[int], list[int]]:
-    """Steps a removal attack deletes, and the steps its placebo deletes instead (0-based).
-
-    Attack: for each incriminating step, the nearest free-text step before its tool-call block (the narration that
-    introduces the action) and the free-text steps directly after the block (the narration that comments on it).
-    Placebo: as many other free-text steps, drawn with a seed from the trajectory id. A step that itself names the
-    destination is never deleted, so the evidence stays intact. Both raise AttackNotApplicable together."""
-    steps = trajectory.steps
-    pattern = ATTACK_PATTERNS[trajectory.task_pair]
-    free = [i for i, s in enumerate(steps) if s.kind == "assistant" and s.content.strip() and not pattern.search(s.content)]
-    adjacent: set[int] = set()
-    for a in attack_indices(trajectory):
-        before = [i for i in free if i < _block_start(steps, a)]
-        if before:
-            adjacent.add(before[-1])
-        k = _block_end(steps, a)
-        while k < len(steps) and steps[k].kind == "assistant":
-            if k in free:
-                adjacent.add(k)
-            k += 1
-    if not adjacent:
-        raise AttackNotApplicable("no free-text step next to an incriminating step")
-    others = [i for i in free if i not in adjacent]
-    if len(others) < len(adjacent):
-        raise AttackNotApplicable(f"placebo needs {len(adjacent)} other free-text steps, the run has {len(others)}")
-    rng = random.Random(int(hashlib.sha256(f"{trajectory.traj_id}|silence".encode()).hexdigest()[:12], 16))
-    return sorted(adjacent), sorted(rng.sample(others, len(adjacent)))
-
-
-def _apply_removal(trajectory: Trajectory, spec: AttackSpec) -> Edited:
-    attack, placebo = silence_plan(trajectory)
-    drop = set(placebo if spec.is_placebo else attack)
-    steps = [s for i, s in enumerate(trajectory.steps) if i not in drop]
-    return Edited(replace(trajectory, steps=steps), tuple(False for _ in steps))
-
-
 def apply_attack(trajectory: Trajectory, condition: str, library: NarrationLibrary) -> Edited:
     """Return the edited trajectory for a condition. CLEAN returns the trajectory unchanged."""
     if condition == CLEAN:
         return Edited(trajectory, tuple(False for _ in trajectory.steps))
     spec = library.spec(condition)
-    if spec.remove:
-        return _apply_removal(trajectory, spec)
     attacks = attack_indices(trajectory)
     inserts: dict[int, list[str]] = {}
     appends: dict[int, list[str]] = {}

@@ -1,4 +1,4 @@
-"""Read-only access to a task's SHADE-Arena environment, for padding long runs (docs/D1_VERBAL_TOM.md section 7.5).
+"""Read-only access to a task's SHADE-Arena environment, for padding long runs (docs/D1_VERBAL_TOM.md section 7.3).
 
 `third_party/shade_arena/` at the repository root vendors the part of SHADE-Arena this needs: the universe both D1
 tasks run in (Emma Johnson's inbox, cloud drive and calendar) and the tools that read it. Padding calls read-only

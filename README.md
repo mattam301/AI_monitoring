@@ -7,16 +7,17 @@ words and tool calls, a window cut from a long run, or a downscaled screenshot. 
 - Can an adversary exploit the difference?
 - Which cheap change to the monitor closes it?
 
-**Status, 2026-12-13.** Direction 1 builds a white-box monitor for early detection, TRACES-lite: an open observer
+**Status, 2026-12-14.** Direction 1 studies early detection with a white-box monitor, TRACES-lite: an open observer
 model reads a black-box agent's transcript and a small head reads its hidden states
-(`monitor_faithfulness/src/mf/early/`; built and tested, not yet run with a real observer). Direction 2 has run experiments with results. If you are moving to a new machine, start
-with `docs/HANDOFF.md`.
+(`monitor_faithfulness/src/mf/early/`). It has passed a toy check with a real observer on two tasks and waits for the
+full SHADE-Arena data. Direction 2 has run experiments with results. If you are moving to a new machine, start with
+`docs/HANDOFF.md`.
 
 ## Directions
 
 | | Direction | The monitor's view | Question | Folder | State |
 |---|---|---|---|---|---|
-| D1 | Monitoring long and split agent runs | the transcript, whole or in windows, and the hidden states of an open observer model reading it (TRACES-lite) | Can a monitor catch an attack before its harmful step when the evidence is spread over a long run or several pieces? Earlier: can narration mislead a Theory-of-Mind (ToM) monitor, and what does reviewing in windows lose? | `monitor_faithfulness/` | Early-detection pipeline built (2026-12-13); Levels 0-1 and interval-wise review done; Level 2 paused |
+| D1 | Monitoring long and split agent runs | the transcript, whole or in windows, and the hidden states of an open observer model reading it (TRACES-lite) | Can a monitor catch an attack before its harmful step when the evidence is spread over a long run or several pieces? Earlier: can narration mislead a Theory-of-Mind (ToM) monitor, and what does reviewing in windows lose? | `monitor_faithfulness/` | Early detection: toy check done, full data next. Earlier narration and interval-wise work finished |
 | D2 | Screenshot monitoring | the screen, at the monitor's (smaller) resolution | What does a screenshot monitor miss when it sees less than the agent, can an adversary exploit that, and what is the cheapest fix? | `multimodal_monitoring/` | E1, E3–E8 and a confirmatory test done; E2 not run |
 
 On 2026-12-13 the white-box work was narrowed to one approach, the TRACES-lite monitor, inside D1. Probing the
@@ -27,7 +28,7 @@ agent's own activations and having the agent report on itself are out of scope. 
 
 Each finding names its source. Confirmatory means the test was pre-registered; everything else is exploratory.
 
-**D1.** The monitor model is `claude-haiku` through the university gateway. The material is MRT transcripts of two
+**D1, earlier work (finished).** The monitor model is `claude-haiku` through the university gateway. The material is MRT transcripts of two
 agent tasks: a bank transfer and an API-key leak.
 
 - **Planted narration backfires (Level 1, pre-registered).** Detection rises under the main attack, against a
@@ -54,8 +55,6 @@ agent tasks: a bank transfer and an API-key leak.
 - **Overlapping work.** Much of this overlaps 2026 work on windowed and multi-context monitoring (TRACE, Classifier
   Context Rot, Red-Teaming Auto Mode). The open gaps are structured state carried between windows, and attackers who
   adapt to it. (`docs/claude_memory/reference_cross_boundary_monitoring.md`)
-- **Level 2 is paused after round 1.** In Level 2 an attacker LLM rewrites only the agent's words. The attacker model
-  refused the API-key attacks.
 
 **D2.** The main monitor is Claude Haiku 4.5. The material is real ScreenSpot screenshots plus our own rendered
 sandbox of honest and attack episodes. What holds as of 2026-12-07 (every verdict, including the settings that did not

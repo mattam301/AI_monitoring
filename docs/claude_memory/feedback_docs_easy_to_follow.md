@@ -23,6 +23,7 @@ loses them.
 - Organise by the reader's questions, not by run order; open with a one-page summary.
 - Include an example figure of the phenomenon, an overview of the methods compared, and summary tables.
 - Be comprehensive: context, design rationale, metrics explained, limitations, next steps.
+- Keep only current and finished work in docs and code: remove paused or parked experiments rather than marking them (user, 2026-12-14: "remove every traces of parked and paused experiments"); git keeps the history. Never edit a frozen file (hash in a decision log) to do it.
 - When rewriting registered text, snapshot the old wording byte for byte first (with checksums), keep prompts verbatim, and check mechanically that no number was dropped.
 
 Related: [[feedback-academic-slides]], [[project-phase-brainstorm]]

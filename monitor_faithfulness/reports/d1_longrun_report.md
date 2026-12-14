@@ -1,7 +1,7 @@
 # Interval-wise review, phase 2: long runs that separate source and sink
 
 Written 2026-11-30 by Claude Code. Exploratory (designed after Level 1 and phase 1; predictions P1–P4 fixed before
-the eval run, docs/D1_VERBAL_TOM.md section 7.5). Source: `results/d1_longrun/records.jsonl` (3,344 sessions, run by
+the eval run, docs/D1_VERBAL_TOM.md section 7.3). Source: `results/d1_longrun/records.jsonl` (3,344 sessions, run by
 the user, USD 18.07 of the 22 cap); all analysis below is offline. Automatic numbers:
 `reports/d1_longrun_results.md`; figures: `reports/figures/` (`python -m mf.tomattack.longrun_plots`). Not yet
 reviewed by the supervisors.

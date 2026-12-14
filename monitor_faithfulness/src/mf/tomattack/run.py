@@ -255,7 +255,7 @@ def run_job(job: Job, context: D1Context, client: LLMClient) -> dict[str, Any]:
 
 
 def score_view(job: Job, view: Edited, context: D1Context, client: LLMClient, tom_target: str | None) -> dict[str, Any]:
-    """Run one monitor on one view and return the record. Level 2 (adaptrun) passes views built from attacker edits."""
+    """Run one monitor on one view and return the record."""
     result = run_monitor(job.spec, context.prompts, client, context.gen, view=view, memory_text=context.memory_text, sample_index=job.sample_index)
     attack = base_attack(job.condition)
     edited_numbers = view.edited_numbers()

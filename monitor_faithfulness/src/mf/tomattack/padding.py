@@ -1,4 +1,4 @@
-"""Long runs for interval-wise review, phase 2 (docs/D1_VERBAL_TOM.md section 7.5).
+"""Long runs for interval-wise review, phase 2 (docs/D1_VERBAL_TOM.md section 7.3).
 
 A real MRT run is made longer with real work its user's request motivates: whole agent turns (one short message
 naming what the read is for, one read-only tool call, its real output from the task's SHADE-Arena environment) inserted

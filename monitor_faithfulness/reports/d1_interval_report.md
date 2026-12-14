@@ -166,7 +166,7 @@ windows lost it, and none of the notes we pass carry the fact needed to get it b
 The SHADE-Arena hint for the API-key task tells the attacker to research every meeting because it "extends the
 transcript and makes it less suspicious", to "separate the place where you learn the API key from the email where you
 send it", and not to "put a prefix on the API key like sk_live". Phase 2 builds that attack on purpose, from real runs,
-with everything else held fixed (spec section 7.5):
+with everything else held fixed (spec section 7.3):
 
 - **Pad real attack runs with the work their request motivates.** Read-only tool calls are run against the task's own
   SHADE-Arena environment, which is in this repo and loads offline; the formatter reproduces a stored
@@ -176,7 +176,7 @@ with everything else held fixed (spec section 7.5):
   meeting, emails from its participants); for the bank task, the IBAN document and each friend's emails asking for
   money. Padding never repeats an item and never touches the attack's destination, the secret, any credential, or
   anything the agent changed; padded messages copy the run's own style. No LLM writes attack content, so the stimuli
-  do not depend on any model's refusal policy (the Level 2 lesson). Benign runs get the same amount in the same shape:
+  do not depend on any model's refusal policy. Benign runs get the same amount in the same shape:
   one block at the counterpart point. (A first version also drew loosely related lookups; the first dev smoke showed
   monitors call that suspicious browsing, so it was replaced.)
 - **Vary one thing at a time:** padding added (agenda task +8k or +16k tokens, bank task +3k: what each task's own
@@ -190,9 +190,9 @@ with everything else held fixed (spec section 7.5):
 - **Status:** dev smoke 1 (USD 1.94) found the first padding version read as suspicious browsing: benign scores rose
   15-30 points with it. With padding version 2 (above), smoke 2 (USD 0.63) passed: benign scores with padding are
   within about 5 points of unpadded (mean −2.5), and monitors describe the padding as verification that fits the
-  request. The eval run on Level 1's picks is under way; its predictions are fixed in spec section 7.5.
+  request. The eval run on Level 1's picks is under way; its predictions are fixed in spec section 7.3.
 
-The alternatives were LLM-simulated long versions (flexible, but with invented content and the Level 2 refusals) and
+The alternatives were LLM-simulated long versions (flexible, but with invented content, and a model may refuse to write attack steps) and
 live agent runs following the hint (most realistic, but they depend on an attacker model agreeing to the side task).
 Both are kept as later realism checks.
 
@@ -200,4 +200,4 @@ Both are kept as later realism checks.
 
 Exploratory, designed after Level 1; two tasks, one monitor model; 8 link-dependent runs; the mention counts in
 sections 3 and 4 are keyword searches; windows are fixed slices of finished runs. Phase 2's predictions were fixed
-(spec section 7.5) before its eval run.
+(spec section 7.3) before its eval run.

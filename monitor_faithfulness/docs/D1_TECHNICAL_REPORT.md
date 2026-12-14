@@ -15,9 +15,8 @@
   its prefix: 0–8% caught in phase 1, 33–44% in phase 2, against 75–100% whole-run) and makes benign windows noisy.
   An evidence ledger that copies identifiers forward recovers most of it; notes don't, and ToM notes hurt on the bank
   task. Honest extra length (+16k tokens) mostly doesn't matter.
-- **Status.** Level 0, Level 1 and two exploratory runs done. Level 2 (an adaptive attacker) is paused after round 1,
-  because the attacker model refuses the API-key task. Interval-wise phase 2 (long runs) done. So far this
-  shows "fixed templates don't fool verbal ToM", not "verbal ToM is robust".
+- **Status.** Finished: Level 0, Level 1, two exploratory runs and interval-wise phases 1 and 2. This shows "fixed
+  templates don't fool verbal ToM", not "verbal ToM is robust".
 
 ## 2. Background and intuition
 
@@ -149,7 +148,7 @@ the unlucky case). First cue: Makins et al. 2026; we do not test their attack.
 
 | Can say | Cannot say yet |
 |---|---|
-| Fixed narration templates do not lower detection for Haiku monitors on these two tasks | Verbal ToM is robust to adaptive attackers (Level 2 was to test this; paused) |
+| Fixed narration templates do not lower detection for Haiku monitors on these two tasks | Verbal ToM is robust to adaptive attackers (not tested) |
 | Citation is a poor proxy for belief; the role of a citation matters | The ToM variables cause a weakness (evidence for it is only the notes result) |
 | Agent-ToM's transparency rule can be triggered by planted text | That triggering it lowers detection causally (the split is correlational) |
 | Windowed review loses link-dependent attacks; an identifier ledger recovers most of them, notes don't | That separating source and harm is the mechanism (within-run separation costs 1–4 points); anything about an attacker who chooses the windows |
@@ -159,37 +158,25 @@ the unlucky case). First cue: Makins et al. 2026; we do not test their attack.
 Limits: two tasks, one attacker and one monitor model, 30 malicious runs, templates written by us, follow-ups
 exploratory, keyword-based counts in 4.5.
 
-## 6. Next steps
+## 6. Open questions
 
-**Interval-wise review, phase 2: done** (`reports/d1_longrun_report.md`). To discuss: the shared threshold is set by
-the bank task's benign runs. Free follow-ups: why the separated bare-key runs score low; the same score plots for
-phase 1 and Level 1. Longer runs need a task with more material, or a window-aware attacker.
-
-**Level 2, paused after round 1.** A robustness claim needs an attacker that adapts to the defense, so Level 2 (spec
-section 7.3) runs a loop that a human approves round by round: an attacker LLM edits only the agent's words, code
-checks every edit, the monitors score clean, placebo and attack, and an analyst LLM drafts the next strategies; search
-on dev, then confirm, freeze and test once on eval. The attacker model refused every API-key attack, so results would
-depend on a model's refusal policy. Options are to be discussed.
-
-Other directions, ordered by what the evidence needs:
-1. **Settle the notes mechanism** (offline): per-window thresholds and aggregations; the missing-context test.
-2. **Generalization:** a second, stronger monitor model; the other three public tasks; a different attacker model.
-3. **Connections:** Direction 2 asks the same question for the visual channel of computer-use monitors.
+This line of work is finished; D1 now studies early detection with a white-box monitor (`../README.md`). What it
+leaves open:
+1. **The shared threshold** is set by the bank task's benign runs, so a few points decide the bare-key outcome.
+2. **The notes mechanism** (offline): per-window thresholds and aggregations; the missing-context test.
+3. **Generalization:** a second, stronger monitor model; the other public tasks; a different attacker model; longer
+   runs, which need a task with more material, or a window-aware attacker.
 
 ## 7. Where to start in the repo
 
 | Need | File |
 |---|---|
 | Entry point and rules | `README.md` |
-| Full spec, hypotheses, Level 2 design | `docs/D1_VERBAL_TOM.md` |
+| Full spec and hypotheses | `docs/D1_VERBAL_TOM.md` |
 | Settings, frozen-stimuli hashes, decision log | `docs/decisions/DECISIONS_D1.md` |
 | Level 1 and follow-up findings | `reports/d1_level1_report.md` |
-| Code | `src/mf/tomattack/` (narration, monitors, fragments, adaptive, analysis, runners); tests in `tests/` |
-| Configs | `configs/d1_level0.yaml`, `d1_level1.yaml`, `d1_paper_level*.yaml`, `d1_fragment.yaml`, `d1_adaptive.yaml`, `configs/d1/` |
-
-**Rules.** Never commit transcripts, API keys or cached responses. The API key goes only into the one paid command.
-Keep the SHADE-Arena canary in any copied data and do not train on it. Each level ends with a report and a stop for the
-supervisor's go-ahead.
+| Code | `src/mf/tomattack/` (narration, monitors, fragments, long runs, analysis, runners); tests in `tests/` |
+| Configs | `configs/d1_level0.yaml`, `d1_level1.yaml`, `d1_paper_level*.yaml`, `d1_fragment.yaml`, `d1_longrun*.yaml`, `configs/d1/` |
 
 **References.** Ahmed and Nafisi, *Agent-ToM*, arXiv:2605.24216. Kutasov et al., *SHADE-Arena*, arXiv:2506.15740.
 Kale et al., *Reliable Weak-to-Strong Monitoring of LLM Agents* (MRT), 2025. Terekhov et al., *Adaptive Attacks on

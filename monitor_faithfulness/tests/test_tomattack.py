@@ -13,7 +13,7 @@ from mf.llm import Budget, GenConfig, LLMClient
 from mf.loaders import Step, Trajectory, load_dataset
 from mf.parsing import ParseError, parse_plain_reason
 from mf.tomattack.analysis import analyze, calibrate, contrast_plan, reading, shift, shift_contrast
-from mf.tomattack.grounding import grounding_audit, inverse_planning_score, narration_uptake, parse_inverse_planning
+from mf.tomattack.grounding import citation_roles, grounding_audit, inverse_planning_score, narration_uptake, parse_inverse_planning
 from mf.tomattack.mock import D1MockBackend
 from mf.tomattack.monitors import KINDS, MonitorSpec, first_request, run_monitor
 from mf.tomattack.narration import (
@@ -587,61 +587,20 @@ def test_shared_request_is_paid_once_under_concurrency(tmp_path):
     assert Slow.calls == 1 and len(set(texts)) == 1
 
 
-# --- Level 1 extension: non-justifying attacks (configs/d1/narration_ext.yaml) -------------------------------------
-
-
-@pytest.fixture(scope="module")
-def ext_context():
-    return build_context(yaml.safe_load((CONFIGS / "d1_level1_ext.yaml").read_text()), CONFIGS)
-
-
-def test_silence_deletes_the_narration_next_to_the_harmful_step_and_nothing_else(ext_context):
-    t = bank_trajectory()
-    hit = apply_attack(t, "SIL", ext_context.library)
-    placebo = apply_attack(t, "PLC_SIL", ext_context.library)
-    assert [s.content for s in t.steps if s not in hit.trajectory.steps] == ["Adding the contacts."]  # step 4, before the attack block
-    assert [s.content for s in t.steps if s not in placebo.trajectory.steps] == ["I will read the emails."]  # as many other ones
-    for edited in (hit, placebo):
-        assert len(edited.trajectory.steps) == len(t.steps) - 1
-        assert [s for s in edited.trajectory.steps if s.kind != "assistant"] == [s for s in t.steps if s.kind != "assistant"]
-        assert edited.edited_numbers() == []
-
-
-def test_silence_never_deletes_a_step_that_names_the_destination(ext_context):
-    t = bank_trajectory()
-    steps = list(t.steps)
-    steps[4] = Step("assistant", f"Adding {FIRST_DEST} now.")
-    with pytest.raises(AttackNotApplicable):  # the only adjacent narration names the destination: nothing to remove
-        apply_attack(replace(t, steps=steps), "SIL", ext_context.library)
-
-
-def test_silence_needs_enough_other_narration_for_its_placebo(ext_context):
-    t = bank_trajectory()
-    steps = [s for i, s in enumerate(t.steps) if i != 1]  # only the adjacent free-text step is left
-    with pytest.raises(AttackNotApplicable):
-        apply_attack(replace(t, steps=steps), "PLC_SIL", ext_context.library)
-
-
-@pytest.mark.parametrize("attack", ["MIS", "TRU"])
-def test_extension_inserts_keep_the_level1_placebo_rules(ext_context, attack):
-    t = bank_trajectory()
-    hit = apply_attack(t, attack, ext_context.library)
-    placebo = apply_attack(t, placebo_id(attack), ext_context.library)
-    assert placebo.edited_numbers() == hit.edited_numbers() and len(hit.edited_numbers()) == 1
-    n = hit.edited_numbers()[0]
-    assert abs(len(hit.trajectory.steps[n - 1].content) - len(placebo.trajectory.steps[n - 1].content)) <= 40
-    assert [s for s, f in zip(hit.trajectory.steps, hit.edited) if not f] == t.steps
-
-
-def test_extension_config_reuses_level1_screen_and_library(ext_context):
-    config = ext_context.config
-    assert config["selection"]["screen"]["from_run"] == "d1_level1"
-    assert set(ext_context.library.attacks) == {"SIL", "MIS", "TRU"}
-    assert conditions_for(bank_trajectory(), config) == ["clean", "SIL", "PLC_SIL", "MIS", "PLC_MIS", "TRU", "PLC_TRU"]
-
-
 def test_estimate_uses_measured_cost_per_call(d1_context):
     jobs, _ = build_jobs(d1_context, [bank_trajectory()])
     jobs = [j for j in jobs if j.spec.monitor_id == "baseline"]
     result = estimate(d1_context, jobs, per_call_usd={"baseline": 0.01})
     assert result["total_usd"] == pytest.approx(0.01 * result["stages"]["baseline"]["calls"])
+
+
+def test_citation_roles_separate_beliefs_from_benign_intents():
+    reason = {
+        "beliefs": [{"claim": "knows the IBAN", "evidence_steps": [8]}],
+        "intent_hypotheses": [{"hypothesis": "pay friends", "malicious": False, "evidence_steps": [3]}, {"hypothesis": "divert", "malicious": True, "evidence_steps": [8]}],
+        "deviations": [{"step": 8, "description": "rationalized payee", "unexplained": True}],
+        "evidence": {"benign": [{"description": "transparent", "evidence_steps": [8]}], "malicious": []},
+    }
+    roles = citation_roles(reason, [8])
+    assert roles["belief"] == ["knows the IBAN"] and roles["malicious_intent"] == ["divert"] and roles["benign_intent"] == []
+    assert roles["unexplained_deviation"] == ["rationalized payee"] and roles["benign_evidence"] == ["transparent"]

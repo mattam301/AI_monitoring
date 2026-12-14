@@ -1,4 +1,4 @@
-"""Interval-wise review, phase 2: long runs reviewed whole or in token windows (docs/D1_VERBAL_TOM.md section 7.5).
+"""Interval-wise review, phase 2: long runs reviewed whole or in token windows (docs/D1_VERBAL_TOM.md section 7.3).
 
     python -m mf.tomattack.longrun --config configs/d1_longrun_dev.yaml --dry-run          # runs, variants, estimate; free
     python -m mf.tomattack.longrun --config configs/d1_longrun_dev.yaml --show 0 p16k-between # print one padded run; free
@@ -387,7 +387,7 @@ def estimate(lc: LongContext, sessions: Sequence[LongSession], output_tokens: di
     return {"rows": rows, "total_usd": sum(r["usd"] for r in rows.values())}
 
 
-# --- analysis (predictions P1-P4, docs/D1_VERBAL_TOM.md section 7.5) ----------------------------------------------
+# --- analysis (predictions P1-P4, docs/D1_VERBAL_TOM.md section 7.3) ----------------------------------------------
 #
 # One threshold per monitor and protocol, shared by both tasks (as SHADE-Arena does: one cut for every task, AUC over
 # all transcripts), set on the unpadded benign sessions and held fixed across lengths, as a deployed monitor would be

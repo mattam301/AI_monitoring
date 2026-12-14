@@ -64,15 +64,13 @@ done
 **Check the move** (offline and free):
 
 ```bash
-cd ~/AI_monitoring && make test     # 365 passed (D1) and 62 passed (D2) on the laptop, 2026-12-04
-cd monitor_faithfulness && PYTHONPATH=src .venv/bin/python scripts/unpadded_ledger.py | head -8
-#   expect: "plain apart    ledger-windows: det +70% [+30%, +100%] (runs=5) ..."
+cd ~/AI_monitoring && make test     # every test passes; nothing skipped in D1 means data/mrt is in place
+du -sh monitor_faithfulness/results  # about 569 MB if results/ arrived intact
 ```
 
-- The 3 D1 tests marked `real_data` skip when `data/mrt` is missing, so "365 passed" with nothing skipped means the
-  MRT data is in place.
-- The ledger script's output confirms that `results/` arrived intact.
-- `make -C monitor_faithfulness smoke` runs the whole D1 pipeline on the mock LLM in about 10 seconds.
+- The D1 tests marked `real_data` skip when `data/mrt` is missing.
+- `make -C monitor_faithfulness smoke` runs the earlier D1 pipeline on the mock LLM in about 10 seconds, and
+  `make -C monitor_faithfulness early-smoke` the white-box pipeline with a fake observer.
 
 ## 4. Claude Code on the server
 
@@ -89,18 +87,18 @@ cd monitor_faithfulness && PYTHONPATH=src .venv/bin/python scripts/unpadded_ledg
    > Read README.md, CLAUDE.md and docs/HANDOFF.md, check that the data and results folders are complete, run make
    > test, and tell me where each direction stands.
 
-## 5. Where the work stands and what is next (2026-12-04)
+## 5. Where the work stands and what is next (D1 updated 2026-12-14)
 
 The findings are summarised in the root `README.md`. Open threads:
 
 **D1** (`monitor_faithfulness/`)
 
-- **Done:** Level 0, Level 1, the `tom_paper` runs, fragmentation and interval-wise review phases 1 and 2.
-- **Paused:** Level 2 (adaptive narration), after round 1, because the attacker model refused the API-key task. It is
-  a discussion item; don't develop it further.
-- **Parked:** the ledger on naturally split, unpadded runs (`docs/claude_memory/project_ledger_unpadded_plan.md`,
-  `scripts/unpadded_ledger.py`, `scripts/pool_splits.py`). Resume only when asked.
-- **Other datasets:** DecomposedHarm is a candidate (`docs/DATASETS.md`).
+- **Current:** early detection with the white-box monitor TRACES-lite (`src/mf/early/`). The toy check on the local
+  MRT pool has run on the Slurm cluster (`scripts/toy_run.sbatch`). Next: the full SHADE-Arena data
+  (`data/shade_full/`, `make shade-check`) and DecomposedHarm (evaluation only). Observer extraction needs
+  `monitor_faithfulness/requirements-observer.txt` on the GPU server. Training monitors on SHADE-Arena data is allowed
+  (`docs/DATASETS.md`).
+- **Finished:** Level 0, Level 1, the `tom_paper` runs, and interval-wise review phases 1 and 2.
 
 **D2** (`multimodal_monitoring/`)
 
@@ -109,9 +107,3 @@ The findings are summarised in the root `README.md`. Open threads:
   - A: test the size law out of sample;
   - B: run E5 as a test of it;
   - C: add a second monitor model that answers.
-
-**D1's white-box monitor** (`monitor_faithfulness/src/mf/early/`)
-
-- TRACES-lite. Observer extraction is the main use for the GPU server: install
-  `monitor_faithfulness/requirements-observer.txt` there.
-- Training monitors on SHADE-Arena data is allowed (settled 2026-12-13; see `docs/DATASETS.md`).
