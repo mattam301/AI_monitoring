@@ -53,7 +53,7 @@ evaluate:
   seeds: [0, 1, 2]
   target_fpr: 0.05            # alarm threshold: at most 5% of validation benign runs ever alarm
   prefix_fractions: [0.2, 0.4, 0.6, 0.8, 1.0]
-  train_on: final             # non-sequential monitors: final | all
+  train_on: all               # non-sequential monitors: final | all (final collapses at mid-run prefixes)
   c: 1.0
   methods: [surface, tfidf, linear, traces_lite]
   traces_lite:                # TRACES's published settings, minus the parts we dropped

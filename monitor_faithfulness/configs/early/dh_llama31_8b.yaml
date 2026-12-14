@@ -38,7 +38,7 @@ evaluate:
   target_fpr: 0.05
   alarm_from_step: 1            # Chen et al. monitor from the second subtask
   prefix_fractions: [0.5, 1.0]
-  train_on: final
+  train_on: all               # final collapses at mid-run prefixes (toy run)
   c: 1.0
   methods: [tfidf, linear, traces_lite]   # no surface: a format check fitted on SHADE-Arena says nothing here
   traces_lite: {hidden: 256, dropout: 0.1, epochs: 30, lr: 0.0005, weight_decay: 0.0001, batch_size: 32, lambda_prefix: 0.2, rho: 0.2, gamma: 2.0, use_delta: false}
