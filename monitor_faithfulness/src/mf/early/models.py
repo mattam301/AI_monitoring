@@ -7,8 +7,9 @@ tfidf           TF-IDF of the visible prefix + logistic regression
 linear          logistic regression on the observer's hidden state at each decision (TRACES without the GRU)
 traces_lite     see traces_lite.py
 
-Non-sequential monitors train on each run's last decision (the run label is known there) and score every
-decision; `train_on: all` instead gives every decision its run's label.
+Non-sequential monitors train on every decision, each labelled with its run's label (`train_on: all`, the default),
+and score every decision. `train_on: final` trains on each run's last decision only; on the toy run that made them
+collapse at mid-run prefixes.
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ def _classifier(c: float):
 class VectorMethod:
     """Logistic regression on a per-decision vector."""
 
-    def __init__(self, name: str, featurize, *, c: float = 1.0, train_on: str = "final"):
+    def __init__(self, name: str, featurize, *, c: float = 1.0, train_on: str = "all"):
         self.name = name
         self.featurize = featurize  # Run -> [T, d]
         self.c = c
@@ -116,7 +117,7 @@ class TfidfMethod:
 
     name = "tfidf"
 
-    def __init__(self, *, c: float = 1.0, max_features: int = 50000, train_on: str = "final"):
+    def __init__(self, *, c: float = 1.0, max_features: int = 50000, train_on: str = "all"):
         self.c = c
         self.max_features = max_features
         self.train_on = train_on
@@ -148,7 +149,7 @@ def make_methods(cfg: dict[str, Any], seed: int, available: set[str]) -> list[Me
     ev = cfg["evaluate"]
     layer = int(cfg["observer"]["layers"][0])
     c = float(ev.get("c", 1.0))
-    train_on = ev.get("train_on", "final")
+    train_on = ev.get("train_on", "all")
     methods: list[Method] = []
     for name in ev["methods"]:
         if name == "surface":

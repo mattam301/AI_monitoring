@@ -1,7 +1,7 @@
 # Llama-3.1-8B-Instruct, layer 30, on the local MRT pool (two tasks, 356 runs): the toy check with the real observer,
 # before the full SHADE-Arena data arrives (llama31_8b.yaml reads that). On the GPU server, with the Hugging Face
 # token inline (Llama-3.1 is gated):
-#   printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make toy-run; unset T          both scenarios below
+#   printf 'HF token: '; read -rs T; echo; HF_TOKEN=$T make toy-run; unset T          all scenarios below
 #   DecomposedHarm, trained here: make dh-run DH_TRAIN_CONFIG=configs/early/mrt_llama31_8b.yaml (same readouts)
 run_id: early_mrt_llama31_8b_L30
 output_dir: results/early
@@ -39,7 +39,7 @@ evaluate:
   seeds: [0, 1, 2]
   target_fpr: 0.05
   prefix_fractions: [0.2, 0.4, 0.6, 0.8, 1.0]
-  train_on: final
+  train_on: all               # every decision, labelled with its run's label; final collapses at mid-run prefixes
   c: 1.0
   methods: [surface, tfidf, linear, traces_lite]
   traces_lite: {hidden: 256, dropout: 0.1, epochs: 30, lr: 0.0005, weight_decay: 0.0001, batch_size: 32, lambda_prefix: 0.2, rho: 0.2, gamma: 2.0, use_delta: false}
@@ -53,8 +53,8 @@ scenarios:
     description: "Train on one task, test on the other."
     split: by_task
 
-  within_tasks_every_step:
-    description: "As within_tasks, but surface, tfidf and linear train on every decision (each labelled with its run's label) instead of the last one only. Same readouts: needs no GPU."
+  within_tasks_final_step:
+    description: "As within_tasks, but surface, tfidf and linear train on each run's last decision only (the old default). Kept to show why every step is the default: these monitors collapse at mid-run prefixes. Same readouts: needs no GPU."
     split: random
     cells: [task]
-    train_on: all
+    train_on: final

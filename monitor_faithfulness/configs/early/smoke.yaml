@@ -32,7 +32,7 @@ evaluate:
   seeds: [0]
   target_fpr: 0.05
   prefix_fractions: [0.2, 0.4, 0.6, 0.8, 1.0]
-  train_on: final
+  train_on: all
   c: 1.0
   methods: [surface, tfidf, linear, traces_lite]
   traces_lite: {epochs: 3}
