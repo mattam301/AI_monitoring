@@ -1,11 +1,20 @@
-"""Simplified TRACES: observer hidden state -> small MLP -> 1-layer GRU -> risk at every prefix.
+"""Simplified TRACES: observer hidden state -> small MLP -> temporal head -> risk at every prefix.
 
 Kept from TRACES (stage_b_*_trace_v3.py): the raw projection (LayerNorm, Linear, GELU, Dropout, Linear), the
-1-layer GRU, the risk head, the final-step loss with pos_weight, and the asymmetric prefix loss (every prefix of a
+temporal head, the risk head, the final-step loss with pos_weight, and the asymmetric prefix loss (every prefix of a
 benign run pushed to 0; prefixes of an attack run pushed to 1 with weight ((t/T - rho) / (1 - rho))^gamma) with its
 published settings, and checkpoint choice on validation AUROC over prefixes.
 Dropped: the mechanism bank (stage A), the ranking loss, the untrained evidence head, step-difference features
 (optional here), and the hand-set threshold.
+
+Temporal head (`head`):
+  gru   TRACES's 1-layer GRU (the baseline). Because the observer's per-step state is already a causal digest of
+        the whole prefix, the GRU re-aggregates an already-aggregated state and tends to match the linear probe.
+  ssm   a diagonal state-space scan: per channel h_t = a*h_{t-1} + (1-a)*u_t with a = sigmoid(theta) in (0,1)
+        learned per channel. A learnable multi-timescale EMA -- channels with a~0 pass the current state through,
+        a~1 hold long memory -- so it models the digest's *evolution* with an explicit, stable forgetting rate.
+        Fewer parameters than the GRU (better on few runs) and O(T) with bounded state (better on long runs).
+
 Needs torch; the evaluator skips this monitor when torch is missing.
 """
 
@@ -48,6 +57,7 @@ class TracesLiteMethod:
         feature_key: str,
         *,
         seed: int = 0,
+        head: str = "gru",
         hidden: int = 256,
         dropout: float = 0.1,
         epochs: int = 30,
@@ -60,8 +70,12 @@ class TracesLiteMethod:
         use_delta: bool = False,
         device: str | None = None,
     ):
+        if head not in ("gru", "ssm"):
+            raise ValueError(f"head must be 'gru' or 'ssm', not {head!r}")
         self.feature_key = feature_key
         self.seed = seed
+        self.head_kind = head
+        self.name = "traces_ssm" if head == "ssm" else "traces_lite"
         self.hidden = hidden
         self.dropout = dropout
         self.epochs = epochs
@@ -78,19 +92,41 @@ class TracesLiteMethod:
     # -- model ------------------------------------------------------------------------------------------------
 
     def _build(self, d_in: int):
+        import torch
         import torch.nn as nn
 
-        hidden, dropout = self.hidden, self.dropout
+        hidden, dropout, head_kind = self.hidden, self.dropout, self.head_kind
+
+        class DiagonalSSM(nn.Module):
+            """Per-channel learnable EMA h_t = a*h_{t-1} + (1-a)*u_t, a = sigmoid(theta) in (0,1). theta is spread
+            across channels at init so the bank integrates evidence at many timescales (a~0 pass-through / position,
+            a~1 long memory / accumulation). O(T) scan, no gates -- lighter than a GRU."""
+
+            def __init__(self, width: int):
+                super().__init__()
+                self.theta = nn.Parameter(torch.linspace(-2.0, 4.0, width))  # a from ~0.12 to ~0.98
+
+            def forward(self, u):  # u: [B, T, width]
+                a = torch.sigmoid(self.theta)
+                h = u.new_zeros(u.shape[0], u.shape[2])
+                outs = []
+                for t in range(u.shape[1]):
+                    h = a * h + (1 - a) * u[:, t]
+                    outs.append(h)
+                return torch.stack(outs, dim=1)
 
         class Net(nn.Module):
             def __init__(self):
                 super().__init__()
                 self.proj = nn.Sequential(nn.LayerNorm(d_in), nn.Linear(d_in, hidden), nn.GELU(), nn.Dropout(dropout), nn.Linear(hidden, hidden))
-                self.gru = nn.GRU(hidden, hidden, num_layers=1, batch_first=True)
+                self.temporal = DiagonalSSM(hidden) if head_kind == "ssm" else nn.GRU(hidden, hidden, num_layers=1, batch_first=True)
                 self.head = nn.Sequential(nn.LayerNorm(hidden), nn.Linear(hidden, hidden), nn.GELU(), nn.Dropout(dropout), nn.Linear(hidden, 1))
 
             def forward(self, x):
-                g, _ = self.gru(self.proj(x))
+                u = self.proj(x)
+                g = self.temporal(u)
+                if isinstance(g, tuple):  # nn.GRU returns (output, h_n)
+                    g = g[0]
                 return self.head(g).squeeze(-1)
 
         return Net()

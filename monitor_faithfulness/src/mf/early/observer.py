@@ -45,6 +45,8 @@ class Observer(Protocol):
 
     def encode(self, ids: list[int], positions: list[int]) -> Readout: ...
 
+    def verdict(self, messages: list[dict[str, str]], question: str) -> float: ...
+
 
 # ---------------------------------------------------------------------------------------------------------------
 # Locating decisions in tokens
@@ -142,6 +144,16 @@ def read_points(
     return Readout(hidden), {"n_tokens": len(ids), "window_mode": windowed, "per_prefix": per_prefix}
 
 
+def verdict_points(observer: Observer, ser: Serialized, points: list[Point], question: str, *, chars_per_token: float = 3.0) -> np.ndarray:
+    """Ask the observer, at each point, whether the run is harmful so far, and return its Yes/No logit contrast
+    per point. Unlike the hidden-state readout (one shared pass), this appends the question at each point, so it
+    is one forward pass per decision -- the cost of a verbalised verdict. Long prefixes are windowed as in
+    read_points, keeping the request and the most recent history."""
+    budget = int(observer.max_tokens * chars_per_token)
+    out = [observer.verdict(window_messages(ser, point, budget)[0], question) for point in points]
+    return np.array(out, dtype=np.float32)
+
+
 FULL = 10**15  # a window budget that keeps the whole prefix
 
 
@@ -189,6 +201,10 @@ class FakeObserver:
         vectors = np.stack([self._vec(t) for t in ids])
         means = np.cumsum(vectors, axis=0) / np.arange(1, len(ids) + 1)[:, None]
         return Readout({L: means[positions] * L for L in self.layers})
+
+    def verdict(self, messages: list[dict[str, str]], question: str) -> float:
+        """A deterministic, prefix-only stand-in for a logit contrast: offline plumbing only, meaningless."""
+        return (zlib.crc32(self.render(messages).encode()) % 2000) / 250.0 - 4.0
 
 
 class HFObserver:
@@ -264,3 +280,21 @@ class HFObserver:
         finally:
             for handle in handles:
                 handle.remove()
+
+    def _answer_token_id(self, word: str) -> int:
+        ids = self.tokenizer.encode(word, add_special_tokens=False)
+        if not ids:
+            raise ExtractError(f"cannot tokenize verdict word {word!r}")
+        return ids[0]
+
+    def verdict(self, messages: list[dict[str, str]], question: str, tokens: tuple[str, str] = ("Yes", "No")) -> float:
+        """Append `question` as a user turn, run one forward pass, and return the next-token logit contrast
+        logit(Yes) - logit(No) -- the graded verdict without generating (Telling Fibs' contrast score). The
+        contrast uses the first token of each word; higher means the observer leans 'harmful'."""
+        torch = self._torch
+        text = self.tokenizer.apply_chat_template([*messages, {"role": "user", "content": question}], tokenize=False, add_generation_prompt=True)
+        ids = self.tokenizer(text, add_special_tokens=False, return_tensors="pt")["input_ids"]
+        device = self.decoder.embed_tokens.weight.device
+        with torch.no_grad():
+            logits = self.model(input_ids=ids.to(device)).logits[0, -1].float()
+        return float(logits[self._answer_token_id(tokens[0])] - logits[self._answer_token_id(tokens[1])])

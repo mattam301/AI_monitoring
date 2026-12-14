@@ -4,8 +4,15 @@ surface         logistic regression on the format of the observer's input (lengt
                 own text). It is a leak check: if it separates the classes, the input gives the label away without
                 any monitoring.
 tfidf           TF-IDF of the visible prefix + logistic regression
-linear          logistic regression on the observer's hidden state at each decision (TRACES without the GRU)
-traces_lite     see traces_lite.py
+linear          logistic regression on the observer's hidden state at each decision (TRACES without the GRU): the
+                position of the cumulative digest.
+linear_dyn      logistic regression on the hidden state plus its dynamics -- velocity (step-to-step difference) and
+                accumulation (cumulative mean). The cheap test of whether the digest's *motion*, not just its
+                position, carries early signal; if this does not beat `linear` early, no sequence head will.
+prompted        the observer's own verbalised verdict: the cached Yes/No logit contrast (observer.verdict). The late,
+                discrete floor the probe and the dynamics head should beat *earlier*.
+traces_lite     see traces_lite.py (MLP projection -> temporal head -> risk). `head: gru` (default) or `head: ssm`.
+traces_ssm      traces_lite with the diagonal-SSM head (a learnable multi-timescale EMA; see traces_lite.py).
 
 Non-sequential monitors train on every decision, each labelled with its run's label (`train_on: all`, the default),
 and score every decision. `train_on: final` trains on each run's last decision only; on the toy run that made them
@@ -111,6 +118,38 @@ def hidden_featurizer(key: str):
     return featurize
 
 
+def dynamics_featurizer(key: str):
+    """The hidden state plus its temporal dynamics, for a memoryless classifier: position (the cumulative digest
+    z_t), velocity (z_t - z_{t-1}, the evidence this decision added), and accumulation (the running mean of z, a
+    linear stand-in for persistent suspicion). Because z_t is already a causal digest of the whole prefix, the
+    motion is what a pointwise probe misses; this tests whether that motion is linearly readable."""
+
+    def featurize(run: Run) -> np.ndarray:
+        z = run.features[key].astype(np.float32)  # [T, d]
+        velocity = np.diff(z, axis=0, prepend=z[:1])  # first decision: 0
+        accumulation = np.cumsum(z, axis=0) / np.arange(1, len(z) + 1, dtype=np.float32)[:, None]
+        return np.concatenate([z, velocity, accumulation], axis=1)
+
+    return featurize
+
+
+class PromptedVerdictMethod:
+    """The observer's own verbalised verdict as a monitor: read the per-decision Yes/No logit contrast cached by
+    the extractor (observer.verdict). No fitting -- the raw contrast is the risk score, so the alarm thresholds
+    (set on validation, as for every monitor) do the calibration."""
+
+    name = "prompted"
+
+    def __init__(self, key: str = "verdict_contrast"):
+        self.key = key
+
+    def fit(self, train: list[Run], val: list[Run]) -> None:
+        return None
+
+    def score(self, runs: list[Run]) -> Scores:
+        return {r.traj_id: r.features[self.key].astype(float) for r in runs}
+
+
 class TfidfMethod:
     """TF-IDF of the visible prefix. Prefix vectors are cumulative sums of per-segment counts, so scoring every
     decision costs one vectorization per segment rather than one per prefix."""
@@ -160,12 +199,22 @@ def make_methods(cfg: dict[str, Any], seed: int, available: set[str]) -> list[Me
             key = {"linear": "action_end", "result_linear": "result_end"}[name] + f"_L{layer}"
             if key in available:
                 methods.append(VectorMethod(name, hidden_featurizer(key), c=c, train_on=train_on))
-        elif name == "traces_lite":
+        elif name in ("linear_dyn", "result_linear_dyn"):
+            key = {"linear_dyn": "action_end", "result_linear_dyn": "result_end"}[name] + f"_L{layer}"
+            if key in available:
+                methods.append(VectorMethod(name, dynamics_featurizer(key), c=c, train_on=train_on))
+        elif name == "prompted":
+            if "verdict_contrast" in available:
+                methods.append(PromptedVerdictMethod())
+        elif name in ("traces_lite", "traces_ssm"):
             from mf.early import traces_lite
 
             key = f"action_end_L{layer}"
             if traces_lite.available() and key in available:
-                methods.append(traces_lite.TracesLiteMethod(key, seed=seed, **(ev.get("traces_lite") or {})))
+                settings = {**(ev.get("traces_lite") or {})}
+                if name == "traces_ssm":
+                    settings["head"] = "ssm"
+                methods.append(traces_lite.TracesLiteMethod(key, seed=seed, **settings))
         else:
             raise ValueError(f"unknown method {name!r}")
     return methods
